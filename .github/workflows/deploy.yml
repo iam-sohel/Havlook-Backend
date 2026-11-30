@@ -281,6 +281,7 @@ jobs:
 
         env:
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          SPRING_PROFILES_ACTIVE: dev
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
 
           RAZORPAY_KEY_ID: ${{ secrets.RAZORPAY_KEY_ID }}
@@ -319,6 +320,7 @@ jobs:
 
           keys = [
               "JWT_SECRET",
+              "SPRING_PROFILES_ACTIVE",
               "DB_PASSWORD",
               "RAZORPAY_KEY_ID",
               "RAZORPAY_KEY_SECRET",

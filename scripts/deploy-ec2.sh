@@ -71,6 +71,28 @@ cleanup() {
         echo "Deployment failed. Attempting rollback."
 
         if [[ "$NEW_CONTAINER_CREATED" -eq 1 ]]; then
+            (
+                umask 077
+                DIAG_DIR="$DEPLOY_DIR/diagnostics"
+                install -d -m 700 "$DIAG_DIR" || exit 1
+
+                DIAG_FILE="$DIAG_DIR/latest-failure.log"
+                TMP_DIAG="$(mktemp "$DIAG_DIR/failure.XXXXXX")" || exit 1
+
+                {
+                    date -u
+                    docker inspect \
+                        --format 'State={{.State.Status}} ExitCode={{.State.ExitCode}} OOMKilled={{.State.OOMKilled}} Restarts={{.RestartCount}}' \
+                        "$CONTAINER_NAME"
+
+                    timeout 10s docker logs --tail 200 \
+                        "$CONTAINER_NAME"
+                } > "$TMP_DIAG" 2>&1
+
+                chmod 600 "$TMP_DIAG"
+                mv -f "$TMP_DIAG" "$DIAG_FILE"
+            ) || echo "WARNING: Diagnostic capture failed."
+
             docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1
         fi
 
@@ -114,6 +136,7 @@ from pathlib import Path
 
 required = {
     "JWT_SECRET",
+    "SPRING_PROFILES_ACTIVE",
     "DB_PASSWORD",
     "RAZORPAY_KEY_ID",
     "RAZORPAY_KEY_SECRET",
@@ -158,6 +181,10 @@ if missing:
         + ", ".join(missing)
     )
 
+if values.get("SPRING_PROFILES_ACTIVE") != "dev":
+    raise SystemExit("ERROR: Unexpected Spring Boot profile.")
+
+print("Spring Boot deployment profile: dev")
 print("Runtime configuration validated successfully.")
 PY
 
@@ -261,9 +288,9 @@ for attempt in $(seq 1 60); do
         --output /dev/null \
         --write-out '%{http_code}' \
         --max-time 3 \
-        http://127.0.0.1:8080/ || true)"
+        http://127.0.0.1:8080/api/health || true)"
 
-    if [[ "$HTTP_CODE" =~ ^[234][0-9]{2}$ ]]; then
+    if [[ "$HTTP_CODE" == "200" ]]; then
         READY=1
         echo "Backend HTTP listener is responding."
         break
