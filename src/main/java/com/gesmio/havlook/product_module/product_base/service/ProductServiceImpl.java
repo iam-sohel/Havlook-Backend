@@ -64,7 +64,9 @@ import com.gesmio.havlook.subcategory_module.repository.SubCategoryRepository;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -1084,10 +1086,25 @@ public class ProductServiceImpl implements ProductService {
             );
         }
 
+        if (normalizedKeyword.length() < 2) {
+
+            throw new ProductValidationException(
+                    "Search keyword must be at least 2 characters"
+            );
+        }
+
+        // Cap unpaginated search results to prevent large full-table payload timeouts.
+        Pageable searchLimit = PageRequest.of(
+                0,
+                50,
+                Sort.by(Sort.Direction.ASC, "name")
+        );
+
         return productRepository
                 .searchByKeyword(
                         normalizedKeyword,
-                        ProductStatus.ACTIVE
+                        ProductStatus.ACTIVE,
+                        searchLimit
                 )
                 .stream()
                 .map(productMapper::toResponse)

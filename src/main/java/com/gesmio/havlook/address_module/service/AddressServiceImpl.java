@@ -3,6 +3,8 @@ package com.gesmio.havlook.address_module.service;
 import com.gesmio.havlook.address_module.dto.AddressRequestDTO;
 import com.gesmio.havlook.address_module.dto.AddressResponseDTO;
 import com.gesmio.havlook.address_module.entity.Address;
+import com.gesmio.havlook.address_module.exception.AddressNotFoundException;
+import com.gesmio.havlook.address_module.exception.CustomerProfileNotFoundException;
 import com.gesmio.havlook.address_module.repository.AddressRepository;
 import com.gesmio.havlook.customer_module.entity.Customer;
 import com.gesmio.havlook.customer_module.repository.CustomerRepository;
@@ -96,7 +98,7 @@ public class AddressServiceImpl implements AddressService {
         Address address = addressRepository
                 .findByIdAndCustomer(addressId, customer)
                 .orElseThrow(() ->
-                        new RuntimeException("Address not found")
+                        new AddressNotFoundException("Address not found")
                 );
 
         return mapToResponse(address);
@@ -118,7 +120,7 @@ public class AddressServiceImpl implements AddressService {
         Address address = addressRepository
                 .findByIdAndCustomer(addressId, customer)
                 .orElseThrow(() ->
-                        new RuntimeException("Address not found")
+                        new AddressNotFoundException("Address not found")
                 );
 
         boolean requestedDefault =
@@ -172,7 +174,7 @@ public class AddressServiceImpl implements AddressService {
         Address address = addressRepository
                 .findByIdAndCustomer(addressId, customer)
                 .orElseThrow(() ->
-                        new RuntimeException("Address not found")
+                        new AddressNotFoundException("Address not found")
                 );
 
         boolean wasDefault =
@@ -218,7 +220,7 @@ public class AddressServiceImpl implements AddressService {
         Address address = addressRepository
                 .findByIdAndCustomer(addressId, customer)
                 .orElseThrow(() ->
-                        new RuntimeException("Address not found")
+                        new AddressNotFoundException("Address not found")
                 );
 
         addressRepository.resetDefaultAddressForCustomer(customer);
@@ -239,7 +241,7 @@ public class AddressServiceImpl implements AddressService {
         return customerRepository
                 .findByUserId(userId)
                 .orElseThrow(() ->
-                        new RuntimeException(
+                        new CustomerProfileNotFoundException(
                                 "Customer profile not found"
                         )
                 );

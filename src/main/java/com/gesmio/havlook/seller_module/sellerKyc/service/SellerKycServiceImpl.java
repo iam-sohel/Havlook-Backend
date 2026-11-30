@@ -1374,9 +1374,7 @@ public class SellerKycServiceImpl implements SellerKycService {
             System.err.println("Supabase signed URL API returned HTTP: "
                     + e.getStatusCode().value());
             throw new SellerKycDocumentUploadException(
-                    "Unable to generate the signed KYC document URL. "
-                            + "Supabase returned HTTP "
-                            + e.getStatusCode().value(),
+                    "Unable to generate the signed KYC document URL",
                     e
             );
 
