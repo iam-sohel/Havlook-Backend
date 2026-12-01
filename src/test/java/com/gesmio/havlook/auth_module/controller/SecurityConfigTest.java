@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -49,10 +50,14 @@ class SecurityConfigTest {
     class PublicEndpointsTest {
 
         @Test
-        @DisplayName("GET /api/health -> 200 (no auth needed)")
+        @DisplayName("GET /api/health -> 200 (no auth needed) with build metadata")
         void healthEndpoint_withoutAuth_shouldBeAccessible() throws Exception {
             mockMvc.perform(get("/api/health"))
-                    .andExpect(status().isOk());
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("ZINDA_HAI"))
+                    .andExpect(jsonPath("$.version").exists())
+                    .andExpect(jsonPath("$.commit_sha").exists())
+                    .andExpect(jsonPath("$.last_updated_at").exists());
         }
 
         @Test
