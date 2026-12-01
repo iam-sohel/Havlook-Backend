@@ -50,14 +50,16 @@ class SecurityConfigTest {
     class PublicEndpointsTest {
 
         @Test
-        @DisplayName("GET /api/health -> 200 (no auth needed) with build metadata")
+        @DisplayName("GET /api/health -> 200 (no auth needed) with timing metadata only")
         void healthEndpoint_withoutAuth_shouldBeAccessible() throws Exception {
             mockMvc.perform(get("/api/health"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.status").value("ZINDA_HAI"))
-                    .andExpect(jsonPath("$.version").exists())
-                    .andExpect(jsonPath("$.commit_sha").exists())
-                    .andExpect(jsonPath("$.last_updated_at").exists());
+                    .andExpect(jsonPath("$.last_updated_at").exists())
+                    .andExpect(jsonPath("$.timestamp").exists())
+                    .andExpect(jsonPath("$.commit_sha").doesNotExist())
+                    .andExpect(jsonPath("$.commit_time").doesNotExist())
+                    .andExpect(jsonPath("$.version").doesNotExist());
         }
 
         @Test

@@ -47,14 +47,18 @@ public class SellerInventoryController {
     public ResponseEntity<CommonResponseDto<InventoryResponse>>
     getInventoryByWarehouse(
             Authentication authentication,
-            @PathVariable Long warehouseId) {
+            @PathVariable Long warehouseId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
 
         Long userId = getUserId(authentication);
 
         InventoryResponse response =
                 inventoryService.getInventoryByWarehouse(
                         userId,
-                        warehouseId);
+                        warehouseId,
+                        page,
+                        size);
 
         return ResponseEntity.ok(
                 new CommonResponseDto<>(

@@ -56,7 +56,7 @@ class SellerInventoryControllerTest {
     @Test
     @DisplayName("GET /api/v1/sellers/inventory/warehouse/1 -> 404 JSON when inventory is absent")
     void getWarehouseInventory_notFound_shouldReturn404Json() throws Exception {
-        when(inventoryService.getInventoryByWarehouse(3L, 1L))
+        when(inventoryService.getInventoryByWarehouse(3L, 1L, 0, 50))
                 .thenThrow(new InventoryNotFoundException("Inventory not found for warehouse"));
 
         mockMvc.perform(get("/api/v1/sellers/inventory/warehouse/1")
