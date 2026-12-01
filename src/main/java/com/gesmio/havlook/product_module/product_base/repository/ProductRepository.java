@@ -159,6 +159,7 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
         """)
     List<ProductEntity> searchByKeyword(
             @Param("keyword") String keyword,
-            @Param("status") ProductStatus status
+            @Param("status") ProductStatus status,
+            Pageable pageable
     );
 }

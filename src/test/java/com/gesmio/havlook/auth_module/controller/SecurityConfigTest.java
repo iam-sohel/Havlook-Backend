@@ -206,6 +206,26 @@ class SecurityConfigTest {
             mockMvc.perform(get("/api/v1/admin/orders"))
                     .andExpect(status().isForbidden());
         }
+
+        @Test
+        @DisplayName("POST /api/v1/products with empty body -> 403 at filter level for CUSTOMER")
+        @WithMockUser(roles = "CUSTOMER")
+        void productCreate_asCustomer_shouldReturn403BeforeValidation() throws Exception {
+            mockMvc.perform(post("/api/v1/products")
+                            .contentType("application/json")
+                            .content("{}"))
+                    .andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("POST /api/v1/product-images with empty body -> 403 at filter level for CUSTOMER")
+        @WithMockUser(roles = "CUSTOMER")
+        void productImageCreate_asCustomer_shouldReturn403BeforeValidation() throws Exception {
+            mockMvc.perform(post("/api/v1/product-images")
+                            .contentType("application/json")
+                            .content("{}"))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     // =========================================================

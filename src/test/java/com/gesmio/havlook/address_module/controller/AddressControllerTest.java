@@ -1,5 +1,6 @@
 package com.gesmio.havlook.address_module.controller;
 
+import com.gesmio.havlook.address_module.exception.AddressNotFoundException;
 import com.gesmio.havlook.address_module.service.AddressService;
 import com.gesmio.havlook.auth_module.config.SecurityConfig;
 import com.gesmio.havlook.auth_module.util.JwtAuthenticationFilter;
@@ -66,5 +67,18 @@ class AddressControllerTest {
         mockMvc.perform(get("/api/v1/addresses"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/addresses/999 -> 404 JSON when address does not exist")
+    @WithMockUser(username = "1", roles = "CUSTOMER")
+    void getAddressById_notFound_shouldReturn404Json() throws Exception {
+        when(addressService.getAddressById(1L, 999L))
+                .thenThrow(new AddressNotFoundException("Address not found"));
+
+        mockMvc.perform(get("/api/v1/addresses/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.errorCode").value("ADDRESS_NOT_FOUND"));
     }
 }

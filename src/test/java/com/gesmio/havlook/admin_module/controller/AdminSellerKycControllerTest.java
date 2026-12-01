@@ -94,12 +94,14 @@ class AdminSellerKycControllerTest {
     }
 
     @Test
-    @DisplayName("PUT /api/v1/admin/sellers/10/kyc/reject -> 400 when rejectionReason is blank")
+    @DisplayName("PUT /api/v1/admin/sellers/10/kyc/reject -> 400 JSON when rejectionReason is blank")
     void rejectKyc_blankReason_shouldReturn400() throws Exception {
         mockMvc.perform(put("/api/v1/admin/sellers/10/kyc/reject")
                         .with(user(adminDetails))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rejectionReason\":\"\"}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
     }
 }

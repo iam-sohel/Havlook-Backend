@@ -1,10 +1,15 @@
 package com.gesmio.havlook.admin_module.exceptions;
 
 import com.gesmio.havlook.common.dto.CommonResponseDto;
+import jakarta.validation.ConstraintViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.stream.Collectors;
 
 @RestControllerAdvice(
         basePackages = "com.gesmio.havlook.admin_module"
@@ -220,6 +225,72 @@ public class AdminExceptionHandler {
                                 ex.getMessage(),
                                 null,
                                 "SELLER_VERIFICATION_NOT_FOUND"
+                        )
+                );
+    }
+
+
+    // =========================================================
+    // REQUEST VALIDATION
+    // =========================================================
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<CommonResponseDto<Void>>
+    handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex) {
+
+        String message = ex.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .collect(Collectors.joining(", "));
+
+        if (message.isBlank()) {
+            message = "Validation failed";
+        }
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        new CommonResponseDto<>(
+                                false,
+                                message,
+                                null,
+                                "VALIDATION_ERROR"
+                        )
+                );
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<CommonResponseDto<Void>>
+    handleConstraintViolation(
+            ConstraintViolationException ex) {
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        new CommonResponseDto<>(
+                                false,
+                                ex.getMessage(),
+                                null,
+                                "VALIDATION_ERROR"
+                        )
+                );
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<CommonResponseDto<Void>>
+    handleInvalidRequestBody(
+            HttpMessageNotReadableException ex) {
+
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(
+                        new CommonResponseDto<>(
+                                false,
+                                "Invalid request body",
+                                null,
+                                "INVALID_REQUEST_BODY"
                         )
                 );
     }

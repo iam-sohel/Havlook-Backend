@@ -34,12 +34,12 @@ public class SellerVerificationController {
             Authentication authentication
     ) {
 
-        Long sellerId =
+        Long userId =
                 getAuthenticatedUserId(authentication);
 
         SellerVerification verification =
-                sellerVerificationService.verifySeller(
-                        sellerId
+                sellerVerificationService.verifySellerByUserId(
+                        userId
                 );
 
         return ResponseEntity
@@ -64,12 +64,12 @@ public class SellerVerificationController {
             Authentication authentication
     ) {
 
-        Long sellerId =
+        Long userId =
                 getAuthenticatedUserId(authentication);
 
         SellerVerification verification =
-                sellerVerificationService.getVerification(
-                        sellerId
+                sellerVerificationService.getVerificationByUserId(
+                        userId
                 );
 
         return ResponseEntity.ok(

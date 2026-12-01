@@ -8,6 +8,7 @@ import com.gesmio.havlook.seller_module.sellerKyc.repository.SellerKycRepository
 import com.gesmio.havlook.seller_module.sellerVerification.entity.SellerVerification;
 import com.gesmio.havlook.seller_module.sellerVerification.entity.SellerVerificationStatus;
 import com.gesmio.havlook.seller_module.sellerVerification.entity.VerificationCheckStatus;
+import com.gesmio.havlook.seller_module.sellerVerification.exceptions.SellerVerificationNotFoundException;
 import com.gesmio.havlook.seller_module.sellerVerification.repository.SellerVerificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -428,13 +429,44 @@ public class SellerVerificationService {
     // GET VERIFICATION
     // =========================================================
 
+    /**
+     * Resolves the seller owned by the authenticated user before initiating verification
+     * so a userId can never be confused with another seller's primary key.
+     */
+    public SellerVerification verifySellerByUserId(Long userId) {
+
+        Seller seller = getSellerByUserId(userId);
+        return verifySeller(seller.getId());
+    }
+
+    /**
+     * Resolves the seller owned by the authenticated user and fetches their verification record.
+     */
+    @Transactional(readOnly = true)
+    public SellerVerification getVerificationByUserId(Long userId) {
+
+        Seller seller = getSellerByUserId(userId);
+        return getVerification(seller.getId());
+    }
+
+    private Seller getSellerByUserId(Long userId) {
+
+        return sellerRepository
+                .findByUserId(userId)
+                .orElseThrow(() ->
+                        new SellerVerificationNotFoundException(
+                                "Seller profile not found"
+                        )
+                );
+    }
+
     @Transactional(readOnly = true)
     public SellerVerification getVerification(Long sellerId) {
 
         return sellerVerificationRepository
                 .findBySellerId(sellerId)
                 .orElseThrow(() ->
-                        new IllegalArgumentException(
+                        new SellerVerificationNotFoundException(
                                 "Seller verification not found"
                         )
                 );

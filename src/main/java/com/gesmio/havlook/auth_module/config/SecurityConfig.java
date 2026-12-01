@@ -173,6 +173,33 @@ public class SecurityConfig {
                         .permitAll()
 
                         // =================================================
+                        // PRODUCT / IMAGE MUTATIONS (Enforce role before @Valid)
+                        // =================================================
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/products",
+                                "/api/v1/product-images"
+                        )
+                        .hasAnyRole("ADMIN", "SELLER")
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/api/v1/products/**",
+                                "/api/v1/product-images/**"
+                        )
+                        .hasAnyRole("ADMIN", "SELLER")
+                        .requestMatchers(
+                                HttpMethod.PATCH,
+                                "/api/v1/products/**"
+                        )
+                        .hasAnyRole("ADMIN", "SELLER")
+                        .requestMatchers(
+                                HttpMethod.DELETE,
+                                "/api/v1/products/**",
+                                "/api/v1/product-images/**"
+                        )
+                        .hasAnyRole("ADMIN", "SELLER")
+
+                        // =================================================
                         // ADMIN APIs
                         // =================================================
                         .requestMatchers(

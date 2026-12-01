@@ -4,6 +4,7 @@ import com.gesmio.havlook.auth_module.config.SecurityConfig;
 import com.gesmio.havlook.auth_module.security.CustomUserDetails;
 import com.gesmio.havlook.auth_module.util.JwtAuthenticationFilter;
 import com.gesmio.havlook.auth_module.util.JwtUtil;
+import com.gesmio.havlook.checkout_module.exceptions.CheckoutShippingAddressNotFoundException;
 import com.gesmio.havlook.user_module.entity.Role;
 import com.gesmio.havlook.user_module.entity.User;
 import com.gesmio.havlook.user_module.repository.UserRepository;
@@ -84,13 +85,30 @@ class CheckoutControllerTest {
     }
 
     @Test
-    @DisplayName("POST /api/v1/checkout -> 400 when shippingAddressId is null")
+    @DisplayName("POST /api/v1/checkout -> 400 JSON when shippingAddressId is null")
     void checkout_nullAddress_shouldReturn400() throws Exception {
         mockMvc.perform(post("/api/v1/checkout")
                         .with(user(customerDetails))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/checkout -> 404 JSON when shippingAddressId does not exist")
+    void checkout_missingAddress_shouldReturn404Json() throws Exception {
+        when(checkoutService.checkout(eq("1"), any()))
+                .thenThrow(new CheckoutShippingAddressNotFoundException("Shipping address not found"));
+
+        mockMvc.perform(post("/api/v1/checkout")
+                        .with(user(customerDetails))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shippingAddressId\":99999999}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.errorCode").value("CHECKOUT_SHIPPING_ADDRESS_NOT_FOUND"));
     }
 
     @Test
