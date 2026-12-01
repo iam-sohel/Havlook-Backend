@@ -26,6 +26,8 @@ import com.gesmio.havlook.seller_module.warehouse_module.repository.WarehouseRep
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -135,6 +137,17 @@ public class InventoryServiceImpl implements InventoryService {
             Long userId,
             Long warehouseId
     ) {
+        return getInventoryByWarehouse(userId, warehouseId, 0, 50);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public InventoryResponse getInventoryByWarehouse(
+            Long userId,
+            Long warehouseId,
+            int page,
+            int size
+    ) {
         Seller seller = getSellerByUserId(userId);
 
         Warehouse warehouse = warehouseRepository
@@ -153,7 +166,10 @@ public class InventoryServiceImpl implements InventoryService {
                         )
                 );
 
-        return mapToResponse(inventory);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(100, Math.max(1, size));
+
+        return mapToResponse(inventory, PageRequest.of(safePage, safeSize));
     }
 
     // =========================================================
@@ -886,8 +902,12 @@ public class InventoryServiceImpl implements InventoryService {
     // =========================================================
 
     private InventoryResponse mapToResponse(Inventory inventory) {
+        return mapToResponse(inventory, PageRequest.of(0, 50));
+    }
+
+    private InventoryResponse mapToResponse(Inventory inventory, Pageable pageable) {
         List<InventoryItemResponse> items =
-                inventoryItemRepository.findByInventoryId(inventory.getId())
+                inventoryItemRepository.findByInventoryIdWithVariant(inventory.getId(), pageable)
                         .stream()
                         .map(this::mapItem)
                         .toList();

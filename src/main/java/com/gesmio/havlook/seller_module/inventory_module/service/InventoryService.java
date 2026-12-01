@@ -14,6 +14,8 @@ public interface InventoryService {
 
     InventoryResponse getInventoryByWarehouse(Long userId, Long warehouseId);
 
+    InventoryResponse getInventoryByWarehouse(Long userId, Long warehouseId, int page, int size);
+
     InventoryResponse updateInventoryItem(
             Long userId, Long inventoryItemId, InventoryUpdateRequest request);
 

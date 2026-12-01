@@ -21,6 +21,17 @@ public interface InventoryItemRepository
 
     List<InventoryItem> findByInventoryId(Long inventoryId);
 
+    @Query("""
+            SELECT i
+            FROM InventoryItem i
+            JOIN FETCH i.productVariant
+            WHERE i.inventory.id = :inventoryId
+            ORDER BY i.id ASC
+            """)
+    List<InventoryItem> findByInventoryIdWithVariant(
+            @Param("inventoryId") Long inventoryId,
+            Pageable pageable);
+
     List<InventoryItem> findByProductVariantId(Long productVariantId);
 
     List<InventoryItem> findByProductVariantIdIn(Collection<Long> variantIds);
