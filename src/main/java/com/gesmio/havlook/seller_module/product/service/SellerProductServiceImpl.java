@@ -44,6 +44,7 @@ import com.gesmio.havlook.subcategory_module.entity.SubCategory;
 import com.gesmio.havlook.subcategory_module.entity.SubCategoryStatus;
 import com.gesmio.havlook.subcategory_module.repository.SubCategoryRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -66,6 +67,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -647,12 +649,8 @@ public class SellerProductServiceImpl implements SellerProductService {
             );
 
             if (!response.getStatusCode().is2xxSuccessful()) {
-                throw new SellerProductImageException(
-                        "Supabase upload failed. HTTP "
-                                + response.getStatusCode().value()
-                                + " - "
-                                + response.getBody()
-                );
+                log.warn("Supabase product image upload failed with status {}", response.getStatusCode().value());
+                throw new SellerProductImageException("Failed to upload product image to storage");
             }
 
             return cleanSupabaseUrl
@@ -662,25 +660,15 @@ public class SellerProductServiceImpl implements SellerProductService {
                     + cleanObjectPath;
 
         } catch (HttpStatusCodeException e) {
-            throw new SellerProductImageException(
-                    "Supabase upload failed. HTTP "
-                            + e.getStatusCode().value()
-                            + " - "
-                            + e.getResponseBodyAsString(),
-                    e
-            );
+            log.warn("Supabase product image upload HTTP error: {}", e.getStatusCode().value());
+            throw new SellerProductImageException("Failed to upload product image to storage", e);
         } catch (IOException e) {
-            throw new SellerProductImageException(
-                    "Failed to read product image file: " + e.getMessage(),
-                    e
-            );
+            throw new SellerProductImageException("Failed to read product image file", e);
         } catch (SellerProductImageException e) {
             throw e;
         } catch (Exception e) {
-            throw new SellerProductImageException(
-                    "Failed to upload product image: " + e.getMessage(),
-                    e
-            );
+            log.warn("Unexpected error uploading product image: {}", e.getClass().getSimpleName());
+            throw new SellerProductImageException("Failed to upload product image", e);
         }
     }
 
@@ -691,20 +679,30 @@ public class SellerProductServiceImpl implements SellerProductService {
             );
         }
 
-        String contentType = image.getContentType();
-
-        if (contentType == null ||
-                !contentType.toLowerCase(Locale.ROOT).startsWith("image/")) {
-            throw new SellerProductImageException(
-                    "Only image files are allowed"
-            );
-        }
-
         long maxSize = 5L * 1024L * 1024L;
-
         if (image.getSize() > maxSize) {
             throw new SellerProductImageException(
                     "Product image size must not exceed 5 MB"
+            );
+        }
+
+        String contentType = image.getContentType();
+        String normalizedType = contentType == null
+                ? ""
+                : contentType.toLowerCase(Locale.ROOT).trim();
+
+        if (!normalizedType.equals("image/jpeg")
+                && !normalizedType.equals("image/jpg")
+                && !normalizedType.equals("image/png")
+                && !normalizedType.equals("image/webp")) {
+            throw new SellerProductImageException(
+                    "Only JPEG, PNG, and WEBP image files are allowed"
+            );
+        }
+
+        if (detectVerifiedImageExtension(image) == null) {
+            throw new SellerProductImageException(
+                    "Invalid image file signature. Only valid JPEG, PNG, or WEBP images are allowed"
             );
         }
     }
@@ -1121,13 +1119,50 @@ public class SellerProductServiceImpl implements SellerProductService {
     }
 
     private String getExtension(MultipartFile file) {
-        String filename = file.getOriginalFilename();
-
-        if (filename == null || !filename.contains(".")) {
-            return ".bin";
+        String verifiedExt = detectVerifiedImageExtension(file);
+        if (verifiedExt != null) {
+            return verifiedExt;
         }
+        throw new SellerProductImageException("Unsupported or invalid image format");
+    }
 
-        return filename.substring(filename.lastIndexOf("."))
-                .toLowerCase(Locale.ROOT);
+    private String detectVerifiedImageExtension(MultipartFile file) {
+        if (file == null) {
+            return null;
+        }
+        try (java.io.InputStream is = file.getInputStream()) {
+            byte[] header = is.readNBytes(12);
+            if (header.length >= 3
+                    && (header[0] & 0xFF) == 0xFF
+                    && (header[1] & 0xFF) == 0xD8
+                    && (header[2] & 0xFF) == 0xFF) {
+                return ".jpg";
+            }
+            if (header.length >= 8
+                    && (header[0] & 0xFF) == 0x89
+                    && header[1] == 'P'
+                    && header[2] == 'N'
+                    && header[3] == 'G'
+                    && (header[4] & 0xFF) == 0x0D
+                    && (header[5] & 0xFF) == 0x0A
+                    && (header[6] & 0xFF) == 0x1A
+                    && (header[7] & 0xFF) == 0x0A) {
+                return ".png";
+            }
+            if (header.length >= 12
+                    && header[0] == 'R'
+                    && header[1] == 'I'
+                    && header[2] == 'F'
+                    && header[3] == 'F'
+                    && header[8] == 'W'
+                    && header[9] == 'E'
+                    && header[10] == 'B'
+                    && header[11] == 'P') {
+                return ".webp";
+            }
+            return null;
+        } catch (IOException ex) {
+            return null;
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.gesmio.havlook.customer_module.service;
 
+import com.gesmio.havlook.auth_module.service.RefreshTokenService;
 import com.gesmio.havlook.customer_module.dto.CustomerResponse;
 import com.gesmio.havlook.customer_module.dto.CustomerUpdateRequest;
 import com.gesmio.havlook.customer_module.entity.Customer;
@@ -10,6 +11,7 @@ import com.gesmio.havlook.customer_module.exceptions.CustomerValidationException
 import com.gesmio.havlook.user_module.entity.User;
 import com.gesmio.havlook.user_module.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,9 @@ public class CustomerServiceImpl implements CustomerService {
 
     private final CustomerRepository customerRepository;
     private final UserRepository userRepository;
+
+    @Autowired(required = false)
+    private RefreshTokenService refreshTokenService;
 
     // =========================================================
     // GET MY PROFILE
@@ -84,10 +89,33 @@ public class CustomerServiceImpl implements CustomerService {
             );
         }
 
-        user.setFirstName(request.getFirstName());
-        user.setLastName(request.getLastName());
-        user.setEmail(request.getEmail());
-        user.setPhone(request.getPhone());
+        String newEmail = request.getEmail() != null && !request.getEmail().isBlank()
+                ? request.getEmail().trim().toLowerCase()
+                : null;
+        String newPhone = request.getPhone() != null && !request.getPhone().isBlank()
+                ? request.getPhone().trim()
+                : null;
+
+        if (newEmail == null && newPhone == null) {
+            throw new CustomerValidationException("Either email or phone must remain set");
+        }
+
+        if (newEmail != null
+                && !newEmail.equalsIgnoreCase(user.getEmail() != null ? user.getEmail() : "")
+                && userRepository.existsByEmailIgnoreCase(newEmail)) {
+            throw new CustomerValidationException("Email is already registered");
+        }
+
+        if (newPhone != null
+                && !newPhone.equals(user.getPhone())
+                && userRepository.existsByPhone(newPhone)) {
+            throw new CustomerValidationException("Phone number is already registered");
+        }
+
+        user.setFirstName(request.getFirstName().trim());
+        user.setLastName(request.getLastName().trim());
+        user.setEmail(newEmail);
+        user.setPhone(newPhone);
 
         userRepository.save(user);
 
@@ -112,6 +140,16 @@ public class CustomerServiceImpl implements CustomerService {
                 );
 
         customer.setActive(false);
+
+        User user = customer.getUser();
+        if (user != null) {
+            user.setEnabled(false);
+            user.incrementTokenVersion();
+            userRepository.save(user);
+            if (refreshTokenService != null) {
+                refreshTokenService.revokeAllUserTokens(user.getId());
+            }
+        }
 
         customerRepository.save(customer);
     }

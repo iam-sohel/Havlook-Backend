@@ -250,5 +250,24 @@ class PaymentServiceImplTest {
             assertThatThrownBy(() -> paymentService.refundPayment("1", 1L))
                     .isInstanceOf(PaymentValidationException.class);
         }
+
+        @Test
+        @DisplayName("Should reject customer self-refund on DELIVERED or SHIPPED order")
+        void refund_deliveredOrderAsCustomer_shouldThrow() {
+            testOrder.setStatus(OrderStatus.DELIVERED);
+            PaymentTransaction successTx = new PaymentTransaction();
+            successTx.setStatus(PaymentStatusEnum.SUCCESS);
+            successTx.setRazorpayPaymentId("pay_123");
+            successTx.setAmountInPaise(99900L);
+            successTx.setOrder(testOrder);
+
+            when(userRepository.findById(1L)).thenReturn(Optional.of(testUser));
+            when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(testOrder));
+            when(paymentRepository.findByOrderForUpdate(testOrder)).thenReturn(Optional.of(successTx));
+
+            assertThatThrownBy(() -> paymentService.refundPayment("1", 1L))
+                    .isInstanceOf(PaymentValidationException.class)
+                    .hasMessageContaining("cannot be refunded in status: DELIVERED");
+        }
     }
 }

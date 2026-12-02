@@ -9,6 +9,7 @@ import com.gesmio.havlook.seller_module.sellerVerification.entity.SellerVerifica
 import com.gesmio.havlook.seller_module.sellerVerification.entity.SellerVerificationStatus;
 import com.gesmio.havlook.seller_module.sellerVerification.entity.VerificationCheckStatus;
 import com.gesmio.havlook.seller_module.sellerVerification.exceptions.SellerVerificationNotFoundException;
+import com.gesmio.havlook.seller_module.sellerVerification.exceptions.SellerVerificationStateException;
 import com.gesmio.havlook.seller_module.sellerVerification.repository.SellerVerificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -66,6 +67,14 @@ public class SellerVerificationService {
                                         .seller(seller)
                                         .build()
                         );
+
+        if (verification.getOverallStatus() == SellerVerificationStatus.APPROVED
+                || verification.getOverallStatus() == SellerVerificationStatus.IN_PROGRESS) {
+            throw new SellerVerificationStateException(
+                    "Seller verification cannot be restarted in status: "
+                            + verification.getOverallStatus()
+            );
+        }
 
         verification.setOverallStatus(
                 SellerVerificationStatus.IN_PROGRESS

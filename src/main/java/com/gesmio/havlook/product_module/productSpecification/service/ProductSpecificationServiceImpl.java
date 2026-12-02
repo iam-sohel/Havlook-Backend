@@ -11,6 +11,7 @@ import com.gesmio.havlook.product_module.product_base.exceptions.ProductNotFound
 import com.gesmio.havlook.product_module.productSpecification.exceptions.ProductSpecificationAlreadyExistsException;
 import com.gesmio.havlook.product_module.productSpecification.exceptions.ProductSpecificationNotFoundException;
 import com.gesmio.havlook.product_module.product_base.repository.ProductRepository;
+import com.gesmio.havlook.product_module.product_base.service.ProductOwnershipValidator;
 
 import lombok.RequiredArgsConstructor;
 
@@ -33,6 +34,8 @@ public class ProductSpecificationServiceImpl
     private final ProductSpecificationMapper
             productSpecificationMapper;
 
+    private final ProductOwnershipValidator ownershipValidator;
+
     // =========================================================
     // CREATE SPECIFICATION
     // =========================================================
@@ -50,6 +53,8 @@ public class ProductSpecificationServiceImpl
                                                 + productId
                                 )
                         );
+
+        ownershipValidator.validateProductOwnership(productEntity);
 
         String specificationName =
                 request.getSpecificationName().trim();
@@ -144,6 +149,8 @@ public class ProductSpecificationServiceImpl
                                 )
                         );
 
+        ownershipValidator.validateProductOwnership(specification.getProductEntity());
+
         Long productId =
                 specification.getProductEntity().getId();
 
@@ -193,6 +200,8 @@ public class ProductSpecificationServiceImpl
                                                 + id
                                 )
                         );
+
+        ownershipValidator.validateProductOwnership(specification.getProductEntity());
 
         productSpecificationRepository.delete(specification);
     }

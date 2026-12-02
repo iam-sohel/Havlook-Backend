@@ -157,11 +157,7 @@ public class AuthServiceImpl implements AuthService {
 
         if (hasEmail) {
 
-            sendEmailOtp(
-                    SendEmailOtpRequest.builder()
-                            .email(email)
-                            .build()
-            );
+            createAndSendEmailOtp(email);
 
             return RegisterResponse.builder()
                     .firstName(pendingRegistration.getFirstName())
@@ -322,7 +318,7 @@ public class AuthServiceImpl implements AuthService {
 
             pendingRegistration =
                     pendingRegistrationRepository
-                            .findByEmailIgnoreCase(
+                            .findByEmailIgnoreCaseForUpdate(
                                     normalizedEmail
                             )
                             .orElseThrow(() ->
@@ -335,7 +331,7 @@ public class AuthServiceImpl implements AuthService {
 
             pendingRegistration =
                     pendingRegistrationRepository
-                            .findByPhone(normalizedPhone)
+                            .findByPhoneForUpdate(normalizedPhone)
                             .orElseThrow(() ->
                                     new PendingRegistrationNotFoundException(
                                             "Pending registration not found"
@@ -545,7 +541,8 @@ public class AuthServiceImpl implements AuthService {
                 jwtUtil.generateAccessToken(
                         user.getId(),
                         user.getEmail(),
-                        user.getRole().getName()
+                        user.getRole().getName(),
+                        user.getEffectiveTokenVersion()
                 );
 
         String refreshToken =
@@ -628,7 +625,8 @@ public class AuthServiceImpl implements AuthService {
                 jwtUtil.generateAccessToken(
                         user.getId(),
                         user.getEmail(),
-                        user.getRole().getName()
+                        user.getRole().getName(),
+                        user.getEffectiveTokenVersion()
                 );
 
         String newRefreshToken =
@@ -657,6 +655,11 @@ public class AuthServiceImpl implements AuthService {
             );
         }
 
+        userRepository.findById(userId).ifPresent(user -> {
+            user.incrementTokenVersion();
+            userRepository.save(user);
+        });
+
         refreshTokenService.revokeAllUserTokens(userId);
     }
 
@@ -682,6 +685,36 @@ public class AuthServiceImpl implements AuthService {
         String email =
                 normalizeEmail(request.getEmail());
 
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new UserAlreadyExistsException("Email is already registered");
+        }
+
+        PendingRegistration pending = pendingRegistrationRepository
+                .findByEmailIgnoreCase(email)
+                .orElseThrow(() -> new PendingRegistrationNotFoundException(
+                        "Pending registration not found"
+                ));
+
+        if (pending.isExpired()) {
+            pendingRegistrationRepository.delete(pending);
+            throw new RegistrationExpiredException(
+                    "Registration session has expired. Please register again."
+            );
+        }
+
+        emailOtpRepository.findTopByEmailOrderByCreatedAtDesc(email)
+                .filter(existing -> existing.getCreatedAt() != null
+                        && existing.getCreatedAt().isAfter(LocalDateTime.now().minusSeconds(60)))
+                .ifPresent(existing -> {
+                    throw new InvalidAuthRequestException(
+                            "Please wait before requesting another OTP"
+                    );
+                });
+
+        createAndSendEmailOtp(email);
+    }
+
+    private void createAndSendEmailOtp(String email) {
         emailOtpRepository.deleteByEmail(email);
 
         String otp = generateOtp();
@@ -744,9 +777,9 @@ public class AuthServiceImpl implements AuthService {
 
         EmailOtp emailOtp =
                 emailOtpRepository
-                        .findTopByEmailIgnoreCaseAndVerifiedFalseOrderByCreatedAtDesc(
-                                email
-                        )
+                        .findUnverifiedByEmailForUpdate(email)
+                        .stream()
+                        .findFirst()
                         .orElseThrow(() ->
                                 new OtpVerificationException(
                                         "Invalid or expired OTP"
@@ -837,7 +870,7 @@ public class AuthServiceImpl implements AuthService {
 
         PendingRegistration pendingRegistration =
                 pendingRegistrationRepository
-                        .findByPhone(normalizedPhone)
+                        .findByPhoneForUpdate(normalizedPhone)
                         .orElseThrow(() ->
                                 new PendingRegistrationNotFoundException(
                                         "Pending registration not found"
@@ -856,8 +889,9 @@ public class AuthServiceImpl implements AuthService {
         }
 
         boolean verified =
-                msg91WidgetService.verifyAccessToken(
-                        accessToken.trim()
+                msg91WidgetService.verifyAccessTokenForPhone(
+                        accessToken.trim(),
+                        normalizedPhone
                 );
 
         if (!verified) {
@@ -974,9 +1008,9 @@ public class AuthServiceImpl implements AuthService {
 
         EmailOtp emailOtp =
                 emailOtpRepository
-                        .findTopByEmailIgnoreCaseAndVerifiedFalseOrderByCreatedAtDesc(
-                                email
-                        )
+                        .findUnverifiedByEmailForUpdate(email)
+                        .stream()
+                        .findFirst()
                         .orElseThrow(() ->
                                 new OtpVerificationException(
                                         "Invalid or expired OTP"
@@ -1014,7 +1048,7 @@ public class AuthServiceImpl implements AuthService {
 
         PendingSellerRegistration pendingSeller =
                 pendingSellerRegistrationRepository
-                        .findByEmailIgnoreCase(email)
+                        .findByEmailIgnoreCaseForUpdate(email)
                         .orElseThrow(() ->
                                 new PendingRegistrationNotFoundException(
                                         "Pending seller registration not found"
@@ -1071,7 +1105,7 @@ public class AuthServiceImpl implements AuthService {
 
         PendingSellerRegistration pendingSeller =
                 pendingSellerRegistrationRepository
-                        .findByPhone(normalizedPhone)
+                        .findByPhoneForUpdate(normalizedPhone)
                         .orElseThrow(() ->
                                 new PendingRegistrationNotFoundException(
                                         "Pending seller registration not found"
@@ -1090,8 +1124,9 @@ public class AuthServiceImpl implements AuthService {
         }
 
         boolean verified =
-                msg91WidgetService.verifyAccessToken(
-                        accessToken.trim()
+                msg91WidgetService.verifyAccessTokenForPhone(
+                        accessToken.trim(),
+                        normalizedPhone
                 );
 
         if (!verified) {
@@ -1404,9 +1439,9 @@ public class AuthServiceImpl implements AuthService {
 
             resetOtp =
                     passwordResetOtpRepository
-                            .findTopByEmailAndVerifiedFalseOrderByCreatedAtDesc(
-                                    email
-                            )
+                            .findUnverifiedByEmailForUpdate(email)
+                            .stream()
+                            .findFirst()
                             .orElseThrow(() ->
                                     new OtpVerificationException(
                                             "Invalid or expired OTP"
@@ -1420,9 +1455,9 @@ public class AuthServiceImpl implements AuthService {
 
             resetOtp =
                     passwordResetOtpRepository
-                            .findTopByPhoneAndVerifiedFalseOrderByCreatedAtDesc(
-                                    phone
-                            )
+                            .findUnverifiedByPhoneForUpdate(phone)
+                            .stream()
+                            .findFirst()
                             .orElseThrow(() ->
                                     new OtpVerificationException(
                                             "Invalid or expired OTP"
@@ -1585,11 +1620,16 @@ public class AuthServiceImpl implements AuthService {
             );
         }
 
+        if (!user.isEnabled()) {
+            throw new TokenException("User account is disabled");
+        }
+
         user.setPassword(
                 passwordEncoder.encode(
                         request.getNewPassword()
                 )
         );
+        user.incrementTokenVersion();
 
         userRepository.save(user);
 

@@ -24,7 +24,7 @@ public class ProductImageMapper {
 
         return ProductImageResponse.builder()
                 .id(productImage.getId())
-                .productId(productImage.getId())
+                .productId(productImage.getProductEntity() != null ? productImage.getProductEntity().getId() : null)
                 .imageUrl(productImage.getImageUrl())
                 .isPrimary(productImage.getIsPrimary())
                 .displayOrder(productImage.getDisplayOrder())

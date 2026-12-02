@@ -53,71 +53,119 @@ public class Msg91WidgetService {
      */
     public boolean verifyAccessToken(String accessToken) {
 
-        // 1. Validate access token
-        if (accessToken == null || accessToken.isBlank()) {
-            throw new IllegalArgumentException(
-                    "MSG91 access token is required");
+        Map<String, Object> response = callVerifyAccessToken(accessToken);
+
+        // Check provider's explicit success status
+        return isSuccessResponse(response);
+    }
+
+    /**
+     * Verifies the MSG91 Widget access token AND confirms that the verified
+     * mobile number returned by MSG91 matches {@code expectedPhone}.
+     */
+    public boolean verifyAccessTokenForPhone(
+            String accessToken,
+            String expectedPhone) {
+
+        if (expectedPhone == null || expectedPhone.isBlank()) {
+            throw new IllegalArgumentException("Expected phone number is required");
         }
 
-        // 2. Validate configuration
+        Map<String, Object> response = callVerifyAccessToken(accessToken);
+        if (!isSuccessResponse(response)) {
+            return false;
+        }
+
+        String verifiedPhone = extractVerifiedPhone(response);
+        if (verifiedPhone == null || verifiedPhone.isBlank()) {
+            log.warn("MSG91 widget response did not contain verified phone identifier");
+            return false;
+        }
+
+        String expectedDigits = normalizeLast10Digits(expectedPhone);
+        String actualDigits = normalizeLast10Digits(verifiedPhone);
+
+        boolean matches = expectedDigits.length() >= 10
+                && expectedDigits.equals(actualDigits);
+        if (!matches) {
+            log.warn("MSG91 verified phone did not match expected registration phone");
+        }
+        return matches;
+    }
+
+    private Map<String, Object> callVerifyAccessToken(String accessToken) {
+        if (accessToken == null || accessToken.isBlank()) {
+            throw new IllegalArgumentException("MSG91 access token is required");
+        }
+
         if (authKey == null || authKey.isBlank()) {
             log.error("MSG91 verification is not configured");
-
-            throw new IllegalStateException(
-                    "MSG91 verification is not configured");
+            throw new IllegalStateException("MSG91 verification is not configured");
         }
 
-        // 3. Prepare request body
         Map<String, Object> requestBody = Map.of(
                 "authkey", authKey,
                 "access-token", accessToken.trim()
         );
 
-        final Map<String, Object> response;
-
         try {
-            // 4. Call MSG91 verification API
-            response = restClient.post()
+            return restClient.post()
                     .uri(VERIFY_ACCESS_TOKEN_URL)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(requestBody)
                     .retrieve()
-                    .body(new ParameterizedTypeReference<
-                            Map<String, Object>>() {
-                    });
-
+                    .body(new ParameterizedTypeReference<Map<String, Object>>() {});
         } catch (RestClientException ex) {
-
-            // Do not log credentials, tokens, response bodies,
-            // or raw exception messages.
-            log.warn(
-                    "MSG91 widget verification request failed; errorType={}",
+            log.warn("MSG91 widget verification request failed; errorType={}",
                     ex.getClass().getSimpleName());
-
-            throw new IllegalStateException(
-                    "MSG91 verification service is unavailable");
+            throw new IllegalStateException("MSG91 verification service is unavailable");
         }
+    }
 
-        // 5. Reject empty responses
+    private boolean isSuccessResponse(Map<String, Object> response) {
         if (response == null || response.isEmpty()) {
-            log.warn(
-                    "MSG91 widget verification returned an empty response");
-
+            log.warn("MSG91 widget verification returned an empty response");
             return false;
         }
-
-        // 6. Check provider's explicit success status
         Object type = response.get("type");
-
-        boolean verified = type instanceof String
-                && "success".equalsIgnoreCase((String) type);
-
+        boolean verified = type instanceof String && "success".equalsIgnoreCase((String) type);
         if (!verified) {
-            log.info(
-                    "MSG91 widget token verification was rejected");
+            log.info("MSG91 widget token verification was rejected");
         }
-
-        // 7. Return verification result
         return verified;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String extractVerifiedPhone(Map<String, Object> response) {
+        if (response == null) {
+            return null;
+        }
+        Object data = response.get("data");
+        if (data instanceof Map<?, ?> dataMap) {
+            for (String key : new String[]{"mobile", "phone", "identifier"}) {
+                Object val = dataMap.get(key);
+                if (val != null && !val.toString().isBlank()) {
+                    return val.toString();
+                }
+            }
+        }
+        for (String key : new String[]{"mobile", "phone", "identifier", "message"}) {
+            Object val = response.get(key);
+            if (val != null) {
+                String digits = val.toString().replaceAll("\\D", "");
+                if (digits.length() >= 10) {
+                    return digits;
+                }
+            }
+        }
+        return null;
+    }
+
+    private String normalizeLast10Digits(String raw) {
+        String digits = raw.replaceAll("\\D", "");
+        if (digits.length() > 10) {
+            return digits.substring(digits.length() - 10);
+        }
+        return digits;
     }
 }

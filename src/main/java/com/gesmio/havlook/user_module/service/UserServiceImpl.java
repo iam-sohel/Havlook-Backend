@@ -1,6 +1,7 @@
 
 package com.gesmio.havlook.user_module.service;
 
+import com.gesmio.havlook.auth_module.service.RefreshTokenService;
 import com.gesmio.havlook.user_module.dto.ChangePasswordRequest;
 import com.gesmio.havlook.user_module.dto.UserResponse;
 import com.gesmio.havlook.user_module.dto.UserUpdateRequest;
@@ -24,6 +25,7 @@ public class UserServiceImpl implements UserService {
     private final UserRepository userRepository;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenService refreshTokenService;
 
     @Override
     @Transactional(readOnly = true)
@@ -100,8 +102,10 @@ public class UserServiceImpl implements UserService {
         user.setPassword(
                 passwordEncoder.encode(request.getNewPassword())
         );
+        user.incrementTokenVersion();
 
         userRepository.save(user);
+        refreshTokenService.revokeAllUserTokens(user.getId());
     }
 
     @Override
@@ -110,8 +114,10 @@ public class UserServiceImpl implements UserService {
         User user = getUserById(userId);
 
         user.setEnabled(false);
+        user.incrementTokenVersion();
 
         userRepository.save(user);
+        refreshTokenService.revokeAllUserTokens(user.getId());
     }
 
     private User getUserById(String userId) {

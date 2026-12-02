@@ -13,6 +13,7 @@ import com.gesmio.havlook.product_module.productInformation.repository.ProductIn
 
 import com.gesmio.havlook.product_module.product_base.entity.ProductEntity;
 import com.gesmio.havlook.product_module.product_base.repository.ProductRepository;
+import com.gesmio.havlook.product_module.product_base.service.ProductOwnershipValidator;
 
 import lombok.RequiredArgsConstructor;
 
@@ -28,6 +29,7 @@ public class ProductInformationServiceImpl
     private final ProductInformationRepository productInformationRepository;
     private final ProductRepository productRepository;
     private final ProductInformationMapper productInformationMapper;
+    private final ProductOwnershipValidator ownershipValidator;
 
 
     // =========================================================
@@ -48,6 +50,8 @@ public class ProductInformationServiceImpl
                                                 + productId
                                 )
                         );
+
+        ownershipValidator.validateProductOwnership(productEntity);
 
 
         if (productInformationRepository
@@ -159,6 +163,8 @@ public class ProductInformationServiceImpl
                                 )
                         );
 
+        ownershipValidator.validateProductOwnership(information.getProductEntity());
+
 
         productInformationMapper.updateEntity(
                 request,
@@ -193,6 +199,8 @@ public class ProductInformationServiceImpl
                                                 + id
                                 )
                         );
+
+        ownershipValidator.validateProductOwnership(information.getProductEntity());
 
 
         productInformationRepository.delete(

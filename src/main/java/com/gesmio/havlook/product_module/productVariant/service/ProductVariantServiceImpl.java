@@ -8,7 +8,9 @@ import com.gesmio.havlook.product_module.productVariant.entity.ProductVariantEnt
 import com.gesmio.havlook.product_module.productVariant.mapper.ProductVariantMapper;
 import com.gesmio.havlook.product_module.productVariant.repository.ProductVariantRepository;
 import com.gesmio.havlook.product_module.product_base.entity.ProductEntity;
+import com.gesmio.havlook.product_module.product_base.entity.ProductStatus;
 import com.gesmio.havlook.product_module.product_base.exceptions.ProductNotFoundException;
+import com.gesmio.havlook.product_module.product_base.service.ProductOwnershipValidator;
 import com.gesmio.havlook.product_module.productVariant.exceptions.ProductVariantAlreadyExistsException;
 import com.gesmio.havlook.product_module.productVariant.exceptions.ProductVariantNotFoundException;
 import com.gesmio.havlook.product_module.product_base.repository.ProductRepository;
@@ -26,6 +28,7 @@ public class ProductVariantServiceImpl implements ProductVariantService {
     private final ProductVariantRepository productVariantRepository;
     private final ProductRepository productRepository;
     private final ProductVariantMapper productVariantMapper;
+    private final ProductOwnershipValidator ownershipValidator;
 
     @Override
     public ProductVariantResponse createVariant(
@@ -39,6 +42,11 @@ public class ProductVariantServiceImpl implements ProductVariantService {
                                 + request.getProductId()
                 )
         );
+
+        ownershipValidator.validateProductOwnership(productEntity);
+        if (productEntity.getStatus() != ProductStatus.ACTIVE) {
+            throw new IllegalStateException("Cannot add variant to an inactive product");
+        }
 
         String sku = request.getSku().trim();
 
@@ -99,7 +107,9 @@ public class ProductVariantServiceImpl implements ProductVariantService {
             Long productId,
             Pageable pageable) {
 
-        validateProductExists(productId);
+        ProductEntity product = productRepository.findById(productId)
+                .orElseThrow(() -> new ProductNotFoundException("Product not found with id: " + productId));
+        ownershipValidator.validateProductOwnership(product);
 
         return productVariantRepository
                 .findByProductEntity_Id(
@@ -140,6 +150,8 @@ public class ProductVariantServiceImpl implements ProductVariantService {
                                 )
                         );
 
+        ownershipValidator.validateVariantOwnership(variant);
+
         String sku = request.getSku().trim();
 
         if (productVariantRepository
@@ -173,6 +185,8 @@ public class ProductVariantServiceImpl implements ProductVariantService {
                                 )
                         );
 
+        ownershipValidator.validateVariantOwnership(variant);
+
         variant.setStatus(ProductVariantStatus.INACTIVE);
 
         productVariantRepository.save(variant);
@@ -189,6 +203,11 @@ public class ProductVariantServiceImpl implements ProductVariantService {
                                                 + id
                                 )
                         );
+
+        ownershipValidator.validateVariantOwnership(variant);
+        if (variant.getProductEntity().getStatus() != ProductStatus.ACTIVE) {
+            throw new IllegalStateException("Cannot restore variant of an inactive product");
+        }
 
         variant.setStatus(ProductVariantStatus.ACTIVE);
 

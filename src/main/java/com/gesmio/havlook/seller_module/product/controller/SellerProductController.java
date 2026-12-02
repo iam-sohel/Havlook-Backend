@@ -8,6 +8,7 @@ import com.gesmio.havlook.seller_module.product.dto.SellerProductResponse;
 import com.gesmio.havlook.seller_module.product.service.BulkProductService;
 import com.gesmio.havlook.seller_module.product.service.SellerProductService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -40,7 +41,7 @@ public class SellerProductController {
     )
     public ResponseEntity<CommonResponseDto<SellerProductResponse>> createProduct(
 
-            @RequestPart("productData")
+            @Valid @RequestPart("productData")
             SellerProductCreateRequest request,
 
             @RequestPart(

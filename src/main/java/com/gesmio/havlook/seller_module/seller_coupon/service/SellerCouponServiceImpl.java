@@ -239,6 +239,14 @@ public class SellerCouponServiceImpl
                 request.maximumDiscountAmount()
         );
 
+        if (request.usageLimit() != null
+                && coupon.getUsedCount() != null
+                && request.usageLimit() < coupon.getUsedCount()) {
+            throw new SellerCouponValidationException(
+                    "Usage limit cannot be less than already used count (" + coupon.getUsedCount() + ")"
+            );
+        }
+
         coupon.setUsageLimit(
                 request.usageLimit()
         );
@@ -283,6 +291,13 @@ public class SellerCouponServiceImpl
                 coupon.getStartAt(),
                 coupon.getEndAt()
         );
+
+        if (coupon.getEndAt() != null
+                && !coupon.getEndAt().isAfter(java.time.LocalDateTime.now())) {
+            throw new SellerCouponStateException(
+                    "Expired coupon cannot be activated"
+            );
+        }
 
         if (coupon.isActive()) {
 
@@ -529,6 +544,12 @@ public class SellerCouponServiceImpl
 
             throw new SellerCouponValidationException(
                     "Per customer limit must be at least 1"
+            );
+        }
+
+        if (usageLimit != null && perCustomerLimit != null && perCustomerLimit > usageLimit) {
+            throw new SellerCouponValidationException(
+                    "Per customer limit cannot exceed total usage limit"
             );
         }
 

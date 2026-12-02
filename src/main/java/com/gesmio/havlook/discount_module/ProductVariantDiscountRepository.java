@@ -33,10 +33,19 @@ public interface ProductVariantDiscountRepository
           AND (d.endAt IS NULL OR d.endAt >= :now)
         ORDER BY d.startAt DESC
         """)
-    Optional<ProductVariantDiscountEntity> findCurrentDiscount(
+    List<ProductVariantDiscountEntity> findCurrentDiscountsByVariantId(
             @Param("productVariantId") Long productVariantId,
             @Param("now") LocalDateTime now
     );
+
+    default Optional<ProductVariantDiscountEntity> findCurrentDiscount(
+            Long productVariantId,
+            LocalDateTime now
+    ) {
+        return findCurrentDiscountsByVariantId(productVariantId, now)
+                .stream()
+                .findFirst();
+    }
 
     // Batch fetch current discounts for all cart variants.
     @Query("""

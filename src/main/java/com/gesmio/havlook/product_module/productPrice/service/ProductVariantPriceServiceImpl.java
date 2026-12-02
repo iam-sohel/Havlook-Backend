@@ -16,6 +16,7 @@ import com.gesmio.havlook.product_module.productPrice.repository.ProductVariantP
 import com.gesmio.havlook.product_module.productVariant.entity.ProductVariantEntity;
 import com.gesmio.havlook.product_module.productVariant.exceptions.ProductVariantNotFoundException;
 import com.gesmio.havlook.product_module.productVariant.repository.ProductVariantRepository;
+import com.gesmio.havlook.product_module.product_base.service.ProductOwnershipValidator;
 
 import lombok.RequiredArgsConstructor;
 
@@ -37,6 +38,8 @@ public class ProductVariantPriceServiceImpl
 
     private final ProductVariantPriceMapper priceMapper;
 
+    private final ProductOwnershipValidator ownershipValidator;
+
 
     // =========================================================
     // CREATE PRICE
@@ -57,6 +60,8 @@ public class ProductVariantPriceServiceImpl
                                                 + productVariantId
                                 )
                         );
+
+        ownershipValidator.validateVariantOwnership(variant);
 
 
         if (priceRepository.existsByProductVariantId(
@@ -173,6 +178,8 @@ public class ProductVariantPriceServiceImpl
                                 )
                         );
 
+        ownershipValidator.validateVariantOwnership(price.getProductVariant());
+
 
         validatePrice(
                 request.getMrp(),
@@ -212,6 +219,7 @@ public class ProductVariantPriceServiceImpl
                                 )
                         );
 
+        ownershipValidator.validateVariantOwnership(price.getProductVariant());
 
         priceRepository.delete(price);
     }

@@ -163,7 +163,7 @@ public class CartServiceImpl implements CartService {
 
         User user = getUser(userIdentifier);
 
-        Cart cart = getCart(user);
+        Cart cart = getCartForUpdate(user);
 
         CartItem cartItem =
                 cartItemRepository
@@ -207,7 +207,7 @@ public class CartServiceImpl implements CartService {
 
         User user = getUser(userIdentifier);
 
-        Cart cart = getCart(user);
+        Cart cart = getCartForUpdate(user);
 
         CartItem cartItem =
                 cartItemRepository
@@ -298,6 +298,18 @@ public class CartServiceImpl implements CartService {
     // CART
     // =========================================================
 
+    private Cart getCartForUpdate(User user) {
+
+        return cartRepository
+                .findByUserForUpdate(user)
+                .or(() -> cartRepository.findByUserId(user.getId()))
+                .orElseThrow(() ->
+                        new CartNotFoundException(
+                                "Cart not found for user"
+                        )
+                );
+    }
+
     private Cart getCart(User user) {
 
         return cartRepository
@@ -312,7 +324,8 @@ public class CartServiceImpl implements CartService {
     private Cart getOrCreateCart(User user) {
 
         return cartRepository
-                .findByUserId(user.getId())
+                .findByUserForUpdate(user)
+                .or(() -> cartRepository.findByUserId(user.getId()))
                 .orElseGet(() -> {
 
                     Cart cart = new Cart(user);

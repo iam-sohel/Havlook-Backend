@@ -227,14 +227,15 @@ public class AuthController {
                             response
                     )
             );
-        } catch (Exception ex) {
+        } catch (AuthException ex) {
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
                     .body(
                             new CommonResponseDto<>(
                                     false,
                                     "Refresh token is expired or invalid. Please login again.",
-                                    null
+                                    null,
+                                    "TOKEN_ERROR"
                             )
                     );
         }

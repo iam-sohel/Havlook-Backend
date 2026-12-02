@@ -155,26 +155,17 @@ public class SellerPaymentServiceImpl
                             earning.getNetAmount()
                     );
 
-            totalGrossAmount =
-                    totalGrossAmount.add(
-                            grossAmount
-                    );
-
-            totalCommissionAmount =
-                    totalCommissionAmount.add(
-                            commissionAmount
-                    );
-
-            totalNetAmount =
-                    totalNetAmount.add(
-                            netAmount
-                    );
-
             SellerEarningStatus status =
                     earning.getStatus();
 
             if (status == null) {
                 continue;
+            }
+
+            if (status != SellerEarningStatus.REFUNDED) {
+                totalGrossAmount = totalGrossAmount.add(grossAmount);
+                totalCommissionAmount = totalCommissionAmount.add(commissionAmount);
+                totalNetAmount = totalNetAmount.add(netAmount);
             }
 
             switch (status) {

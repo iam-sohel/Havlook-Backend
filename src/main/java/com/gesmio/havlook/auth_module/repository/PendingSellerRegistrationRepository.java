@@ -1,7 +1,9 @@
 package com.gesmio.havlook.auth_module.repository;
 
 import com.gesmio.havlook.auth_module.entity.PendingSellerRegistration;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,6 +19,14 @@ public interface PendingSellerRegistrationRepository
     Optional<PendingSellerRegistration> findByEmailIgnoreCase(String email);
 
     Optional<PendingSellerRegistration> findByPhone(String phone);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PendingSellerRegistration p WHERE LOWER(p.email) = LOWER(:email)")
+    Optional<PendingSellerRegistration> findByEmailIgnoreCaseForUpdate(@Param("email") String email);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM PendingSellerRegistration p WHERE p.phone = :phone")
+    Optional<PendingSellerRegistration> findByPhoneForUpdate(@Param("phone") String phone);
 
     Optional<PendingSellerRegistration> findByEmailIgnoreCaseOrPhone(
             String email,

@@ -7,6 +7,7 @@ import com.gesmio.havlook.product_module.product_base.entity.ProductEntity;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -33,6 +34,7 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
             ProductStatus status
     );
 
+    @EntityGraph(attributePaths = {"category", "subCategory"})
     Page<ProductEntity> findAllByStatus(
             ProductStatus status,
             Pageable pageable
@@ -91,6 +93,7 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
     // SubCategory Products
     // ============================
 
+    @EntityGraph(attributePaths = {"category", "subCategory"})
     Page<ProductEntity> findAllBySubCategoryIdAndStatus(
             Long subCategoryId,
             ProductStatus status,
@@ -101,6 +104,7 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
     // Brand Products
     // ============================
 
+    @EntityGraph(attributePaths = {"category", "subCategory"})
     Page<ProductEntity> findAllByBrandIdAndStatus(
             Long brandId,
             ProductStatus status,
@@ -147,6 +151,7 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
     // Product Search
     // ============================
 
+    @EntityGraph(attributePaths = {"category", "subCategory"})
     @Query("""
         SELECT p
         FROM ProductEntity p

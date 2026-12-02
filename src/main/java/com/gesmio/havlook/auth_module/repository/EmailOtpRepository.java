@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface EmailOtpRepository extends JpaRepository<EmailOtp, Long> {
@@ -26,7 +27,7 @@ public interface EmailOtpRepository extends JpaRepository<EmailOtp, Long> {
           AND e.verified = false
         ORDER BY e.createdAt DESC
         """)
-    Optional<EmailOtp> findLatestUnverifiedByEmailForUpdate(
+    List<EmailOtp> findUnverifiedByEmailForUpdate(
             @Param("email") String email
     );
 

@@ -202,6 +202,7 @@ public class SellerBankServiceImpl implements SellerBankService {
         );
 
         bankAccount.setVerifiedAt(null);
+        bankAccount.setActive(true);
 
         SellerBankAccount updated =
                 sellerBankRepository.save(bankAccount);

@@ -3,11 +3,13 @@ package com.gesmio.havlook.auth_module.util;
 import com.gesmio.havlook.auth_module.security.CustomUserDetails;
 import com.gesmio.havlook.user_module.entity.User;
 import com.gesmio.havlook.user_module.repository.UserRepository;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -15,7 +17,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Date;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -50,24 +54,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
 
-            /*
-             * Authenticate using USER ID.
-             *
-             * This supports:
-             * - Email users
-             * - Phone-only users
-             */
-            Long userId = jwtUtil.extractUserId(token);
+            Claims claims = jwtUtil.extractAllClaims(token);
+            Long userId = jwtUtil.extractUserId(claims);
+            Date expiration = claims != null ? claims.getExpiration() : null;
+            boolean notExpired = expiration != null && !expiration.before(new Date());
 
-            if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+            if (userId != null && notExpired && SecurityContextHolder.getContext().getAuthentication() == null) {
 
                 User user = userRepository.findById(userId).orElse(null);
 
-                if (user != null && user.isEnabled() && jwtUtil.isTokenValid(token, userId)) {
+                Integer tokenVersion = jwtUtil.extractTokenVersion(claims);
+                boolean versionMatches = user != null
+                        && (tokenVersion == null || tokenVersion.equals(user.getEffectiveTokenVersion()));
+
+                if (user != null && user.isEnabled() && versionMatches) {
 
                     CustomUserDetails userDetails = new CustomUserDetails(user);
-
-
 
                     UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
 
@@ -82,7 +84,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             /*
              * Never log the JWT itself.
              */
-            System.out.println("JWT authentication failed: " + ex.getMessage());
+            log.debug("JWT authentication failed: {}", ex.getClass().getSimpleName());
         }
 
         filterChain.doFilter(request, response);

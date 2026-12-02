@@ -3,12 +3,16 @@ package com.gesmio.havlook.admin_module.service;
 import com.gesmio.havlook.admin_module.exceptions.AdminCustomerNotFoundException;
 import com.gesmio.havlook.admin_module.exceptions.AdminCustomerStateException;
 import com.gesmio.havlook.admin_module.exceptions.AdminCustomerValidationException;
+import com.gesmio.havlook.auth_module.service.RefreshTokenService;
 import com.gesmio.havlook.customer_module.dto.CustomerResponse;
 import com.gesmio.havlook.customer_module.entity.Customer;
 import com.gesmio.havlook.customer_module.repository.CustomerRepository;
+import com.gesmio.havlook.user_module.entity.User;
+import com.gesmio.havlook.user_module.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -21,6 +25,12 @@ public class AdminCustomerServiceImpl
         implements AdminCustomerService {
 
     private final CustomerRepository customerRepository;
+
+    @Autowired(required = false)
+    private UserRepository userRepository;
+
+    @Autowired(required = false)
+    private RefreshTokenService refreshTokenService;
 
     // =========================================================
     // GET ALL CUSTOMERS
@@ -78,6 +88,13 @@ public class AdminCustomerServiceImpl
         }
 
         customer.setActive(true);
+        User userToEnable = customer.getUser();
+        if (userToEnable != null) {
+            userToEnable.setEnabled(true);
+            if (userRepository != null) {
+                userRepository.save(userToEnable);
+            }
+        }
 
         customerRepository.save(customer);
     }
@@ -101,6 +118,17 @@ public class AdminCustomerServiceImpl
         }
 
         customer.setActive(false);
+        User userToDisable = customer.getUser();
+        if (userToDisable != null) {
+            userToDisable.setEnabled(false);
+            userToDisable.incrementTokenVersion();
+            if (userRepository != null) {
+                userRepository.save(userToDisable);
+            }
+            if (refreshTokenService != null) {
+                refreshTokenService.revokeAllUserTokens(userToDisable.getId());
+            }
+        }
 
         customerRepository.save(customer);
     }

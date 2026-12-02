@@ -3,7 +3,9 @@ package com.gesmio.havlook.admin_module.controller;
 import com.gesmio.havlook.admin_module.service.AdminSellerVerificationService;
 import com.gesmio.havlook.auth_module.security.CustomUserDetails;
 import com.gesmio.havlook.common.dto.CommonResponseDto;
+import com.gesmio.havlook.seller_module.sellerVerification.dto.SellerVerificationResponse;
 import com.gesmio.havlook.seller_module.sellerVerification.entity.SellerVerification;
+import com.gesmio.havlook.seller_module.sellerVerification.mapper.SellerVerificationMapper;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
@@ -44,7 +46,7 @@ public class AdminSellerVerificationController {
 
     @GetMapping
     public ResponseEntity<
-            CommonResponseDto<Page<SellerVerification>>
+            CommonResponseDto<Page<SellerVerificationResponse>>
             > getAllVerifications(
             @PageableDefault(
                     size = 20,
@@ -53,9 +55,10 @@ public class AdminSellerVerificationController {
             )
             Pageable pageable) {
 
-        Page<SellerVerification> response =
+        Page<SellerVerificationResponse> response =
                 adminSellerVerificationService
-                        .getAllVerifications(pageable);
+                        .getAllVerifications(pageable)
+                        .map(SellerVerificationMapper::toDto);
 
         return ResponseEntity.ok(
                 new CommonResponseDto<>(
@@ -72,7 +75,7 @@ public class AdminSellerVerificationController {
 
     @GetMapping("/pending")
     public ResponseEntity<
-            CommonResponseDto<Page<SellerVerification>>
+            CommonResponseDto<Page<SellerVerificationResponse>>
             > getPendingVerifications(
             @PageableDefault(
                     size = 20,
@@ -81,9 +84,10 @@ public class AdminSellerVerificationController {
             )
             Pageable pageable) {
 
-        Page<SellerVerification> response =
+        Page<SellerVerificationResponse> response =
                 adminSellerVerificationService
-                        .getPendingVerifications(pageable);
+                        .getPendingVerifications(pageable)
+                        .map(SellerVerificationMapper::toDto);
 
         return ResponseEntity.ok(
                 new CommonResponseDto<>(
@@ -100,7 +104,7 @@ public class AdminSellerVerificationController {
 
     @GetMapping("/{sellerId}")
     public ResponseEntity<
-            CommonResponseDto<SellerVerification>
+            CommonResponseDto<SellerVerificationResponse>
             > getVerificationBySellerId(
             @PathVariable Long sellerId) {
 
@@ -112,7 +116,7 @@ public class AdminSellerVerificationController {
                 new CommonResponseDto<>(
                         true,
                         "Seller verification fetched successfully",
-                        response
+                        SellerVerificationMapper.toDto(response)
                 )
         );
     }
@@ -123,7 +127,7 @@ public class AdminSellerVerificationController {
 
     @PutMapping("/{sellerId}/approve")
     public ResponseEntity<
-            CommonResponseDto<SellerVerification>
+            CommonResponseDto<SellerVerificationResponse>
             > approveVerification(
             @PathVariable Long sellerId,
             Authentication authentication) {
@@ -141,7 +145,7 @@ public class AdminSellerVerificationController {
                 new CommonResponseDto<>(
                         true,
                         "Seller verification approved successfully",
-                        response
+                        SellerVerificationMapper.toDto(response)
                 )
         );
     }
@@ -152,7 +156,7 @@ public class AdminSellerVerificationController {
 
     @PutMapping("/{sellerId}/reject")
     public ResponseEntity<
-            CommonResponseDto<SellerVerification>
+            CommonResponseDto<SellerVerificationResponse>
             > rejectVerification(
             @PathVariable Long sellerId,
             @Valid @RequestBody SellerVerificationRejectRequest request,
@@ -172,7 +176,7 @@ public class AdminSellerVerificationController {
                 new CommonResponseDto<>(
                         true,
                         "Seller verification rejected successfully",
-                        response
+                        SellerVerificationMapper.toDto(response)
                 )
         );
     }

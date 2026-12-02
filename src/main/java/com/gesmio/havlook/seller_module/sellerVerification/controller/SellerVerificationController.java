@@ -2,10 +2,13 @@ package com.gesmio.havlook.seller_module.sellerVerification.controller;
 
 import com.gesmio.havlook.auth_module.security.CustomUserDetails;
 import com.gesmio.havlook.common.dto.CommonResponseDto;
+import com.gesmio.havlook.seller_module.sellerVerification.dto.SellerVerificationResponse;
 import com.gesmio.havlook.seller_module.sellerVerification.entity.SellerVerification;
+import com.gesmio.havlook.seller_module.sellerVerification.mapper.SellerVerificationMapper;
 import com.gesmio.havlook.seller_module.sellerVerification.service.SellerVerificationService;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
@@ -13,11 +16,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1/sellers/verification")
 @RequiredArgsConstructor
+@Validated
 @SecurityRequirement(name = "bearerAuth")
 public class SellerVerificationController {
 
@@ -29,7 +34,7 @@ public class SellerVerificationController {
 
     @PostMapping
     @PreAuthorize("hasRole('SELLER')")
-    public ResponseEntity<CommonResponseDto<SellerVerification>>
+    public ResponseEntity<CommonResponseDto<SellerVerificationResponse>>
     verifySeller(
             Authentication authentication
     ) {
@@ -48,7 +53,7 @@ public class SellerVerificationController {
                         new CommonResponseDto<>(
                                 true,
                                 "Seller verification completed",
-                                verification
+                                SellerVerificationMapper.toDto(verification)
                         )
                 );
     }
@@ -59,7 +64,7 @@ public class SellerVerificationController {
 
     @GetMapping
     @PreAuthorize("hasRole('SELLER')")
-    public ResponseEntity<CommonResponseDto<SellerVerification>>
+    public ResponseEntity<CommonResponseDto<SellerVerificationResponse>>
     getMyVerification(
             Authentication authentication
     ) {
@@ -76,7 +81,7 @@ public class SellerVerificationController {
                 new CommonResponseDto<>(
                         true,
                         "Seller verification retrieved successfully",
-                        verification
+                        SellerVerificationMapper.toDto(verification)
                 )
         );
     }
@@ -87,7 +92,7 @@ public class SellerVerificationController {
 
     @PutMapping("/{sellerId}/approve")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<CommonResponseDto<SellerVerification>>
+    public ResponseEntity<CommonResponseDto<SellerVerificationResponse>>
     approveSeller(
             Authentication authentication,
             @PathVariable Long sellerId
@@ -106,7 +111,7 @@ public class SellerVerificationController {
                 new CommonResponseDto<>(
                         true,
                         "Seller approved successfully",
-                        verification
+                        SellerVerificationMapper.toDto(verification)
                 )
         );
     }
@@ -117,11 +122,11 @@ public class SellerVerificationController {
 
     @PutMapping("/{sellerId}/reject")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<CommonResponseDto<SellerVerification>>
+    public ResponseEntity<CommonResponseDto<SellerVerificationResponse>>
     rejectSeller(
             Authentication authentication,
             @PathVariable Long sellerId,
-            @RequestParam String reason
+            @RequestParam @Size(max = 1000, message = "Rejection reason must not exceed 1000 characters") String reason
     ) {
 
         Long adminUserId =
@@ -138,7 +143,7 @@ public class SellerVerificationController {
                 new CommonResponseDto<>(
                         true,
                         "Seller rejected successfully",
-                        verification
+                        SellerVerificationMapper.toDto(verification)
                 )
         );
     }
