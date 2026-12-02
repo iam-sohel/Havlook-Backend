@@ -5,8 +5,10 @@ import com.gesmio.havlook.common.dto.CommonResponseDto;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+@Order(0)
 @RestControllerAdvice(
         basePackages =
                 "com.gesmio.havlook.seller_module.payment_module.controller"

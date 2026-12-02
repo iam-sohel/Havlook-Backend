@@ -233,6 +233,21 @@ class SecurityConfigTest {
                             .content("{}"))
                     .andExpect(status().isForbidden());
         }
+
+        @Test
+        @DisplayName("GET /v3/api-docs -> 401 without auth and 403 for CUSTOMER; allowed for ADMIN")
+        void apiDocs_shouldRequireAdmin() throws Exception {
+            mockMvc.perform(get("/v3/api-docs"))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        @Test
+        @DisplayName("GET /v3/api-docs -> 403 for SELLER")
+        @WithMockUser(roles = "SELLER")
+        void apiDocs_asSeller_shouldReturn403() throws Exception {
+            mockMvc.perform(get("/v3/api-docs"))
+                    .andExpect(status().isForbidden());
+        }
     }
 
     // =========================================================

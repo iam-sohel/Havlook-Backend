@@ -734,13 +734,14 @@ public class SellerKycServiceImpl implements SellerKycService {
         // MAGIC BYTES (%PDF-)
         // -----------------------------------------------------
 
-        try {
-            byte[] header = file.getBytes();
-            if (header.length < 4
+        try (java.io.InputStream is = file.getInputStream()) {
+            byte[] header = is.readNBytes(5);
+            if (header.length < 5
                     || header[0] != '%'
                     || header[1] != 'P'
                     || header[2] != 'D'
-                    || header[3] != 'F') {
+                    || header[3] != 'F'
+                    || header[4] != '-') {
                 throw new SellerKycValidationException(
                         "Invalid PDF file content"
                 );
@@ -916,7 +917,9 @@ public class SellerKycServiceImpl implements SellerKycService {
                 )
 
                 .panNumber(
-                        kyc.getPanNumber()
+                        maskPan(
+                                kyc.getPanNumber()
+                        )
                 )
 
                 .panDocumentUrl(
@@ -996,14 +999,25 @@ public class SellerKycServiceImpl implements SellerKycService {
             String aadhaarNumber
     ) {
 
-        if (aadhaarNumber == null ||
-                aadhaarNumber.length() != 12) {
-
+        if (aadhaarNumber == null) {
             return null;
         }
+        String digits = aadhaarNumber.replaceAll("\\D", "");
+        if (digits.length() < 4) {
+            return null;
+        }
+        return "XXXX-XXXX-" + digits.substring(digits.length() - 4);
+    }
 
-        return "XXXX-XXXX-"
-                + aadhaarNumber.substring(8);
+    private String maskPan(String panNumber) {
+        if (panNumber == null || panNumber.isBlank()) {
+            return null;
+        }
+        String clean = panNumber.trim().toUpperCase(java.util.Locale.ROOT);
+        if (clean.length() <= 4) {
+            return "XXXX";
+        }
+        return "X".repeat(clean.length() - 4) + clean.substring(clean.length() - 4);
     }
 
     // =========================================================

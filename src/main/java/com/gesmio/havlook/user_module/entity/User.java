@@ -1,7 +1,10 @@
 package com.gesmio.havlook.user_module.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
+
+import java.util.Objects;
 
 @Entity
 @Table(
@@ -35,6 +38,7 @@ public class User {
     @Column(name = "phone", nullable = true, unique = true, length = 20)
     private String phone;
 
+    @JsonIgnore
     @Column(name = "password", nullable = false, length = 255)
     private String password;
 
@@ -45,4 +49,17 @@ public class User {
     @Builder.Default
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;
+
+    @JsonIgnore
+    @Builder.Default
+    @Column(name = "token_version", columnDefinition = "integer default 0")
+    private Integer tokenVersion = 0;
+
+    public int getEffectiveTokenVersion() {
+        return Objects.requireNonNullElse(tokenVersion, 0);
+    }
+
+    public void incrementTokenVersion() {
+        this.tokenVersion = getEffectiveTokenVersion() + 1;
+    }
 }

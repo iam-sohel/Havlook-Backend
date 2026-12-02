@@ -8,6 +8,7 @@ import com.gesmio.havlook.seller_module.inventory_module.dto.InventoryResponse;
 import com.gesmio.havlook.seller_module.inventory_module.dto.InventoryUpdateRequest;
 import com.gesmio.havlook.seller_module.inventory_module.service.InventoryService;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.ResponseEntity;
@@ -29,7 +30,7 @@ public class SellerInventoryController {
     public ResponseEntity<CommonResponseDto<InventoryResponse>>
     createInventory(
             Authentication authentication,
-            @RequestBody InventoryCreateRequest request) {
+            @Valid @RequestBody InventoryCreateRequest request) {
 
         Long userId = getUserId(authentication);
 
@@ -115,7 +116,7 @@ public class SellerInventoryController {
     updateInventoryItem(
             Authentication authentication,
             @PathVariable Long inventoryItemId,
-            @RequestBody InventoryUpdateRequest request) {
+            @Valid @RequestBody InventoryUpdateRequest request) {
 
         Long userId = getUserId(authentication);
 

@@ -48,8 +48,8 @@ public class CustomerProductController {
 
         Pageable pageable =
                 PageRequest.of(
-                        page,
-                        size,
+                        Math.max(page, 0),
+                        Math.min(Math.max(size, 1), 100),
                         Sort.by(
                                 Sort.Direction.ASC,
                                 "name"

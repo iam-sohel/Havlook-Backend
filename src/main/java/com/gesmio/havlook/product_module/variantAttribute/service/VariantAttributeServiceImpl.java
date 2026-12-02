@@ -11,6 +11,7 @@ import com.gesmio.havlook.product_module.productVariant.repository.ProductVarian
 import com.gesmio.havlook.product_module.variantAttribute.entity.VariantAttributeEntity;
 import com.gesmio.havlook.product_module.variantAttribute.mapper.VariantAttributeMapper;
 import com.gesmio.havlook.product_module.variantAttribute.repository.VariantAttributeRepository;
+import com.gesmio.havlook.product_module.product_base.service.ProductOwnershipValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,6 +27,7 @@ public class VariantAttributeServiceImpl
     private final VariantAttributeRepository variantAttributeRepository;
     private final ProductVariantRepository productVariantRepository;
     private final VariantAttributeMapper variantAttributeMapper;
+    private final ProductOwnershipValidator ownershipValidator;
 
     // =========================================================
     // CREATE
@@ -44,6 +46,8 @@ public class VariantAttributeServiceImpl
                                                 + variantId
                                 )
                         );
+
+        ownershipValidator.validateVariantOwnership(variant);
 
         String attributeName =
                 request.getAttributeName().trim();
@@ -137,6 +141,8 @@ public class VariantAttributeServiceImpl
                                 )
                         );
 
+        ownershipValidator.validateVariantOwnership(attribute.getVariant());
+
         Long variantId =
                 attribute.getVariant().getId();
 
@@ -183,6 +189,8 @@ public class VariantAttributeServiceImpl
                                                 + id
                                 )
                         );
+
+        ownershipValidator.validateVariantOwnership(attribute.getVariant());
 
         variantAttributeRepository.delete(attribute);
     }

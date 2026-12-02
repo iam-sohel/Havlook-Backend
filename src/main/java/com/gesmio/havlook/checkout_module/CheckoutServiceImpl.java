@@ -487,7 +487,7 @@ public class CheckoutServiceImpl implements CheckoutService {
                         )
                         .orElse(null);
 
-        if (discount == null) {
+        if (discount == null || discount.getDiscountValue() == null) {
 
             return money(
                     BigDecimal.ZERO

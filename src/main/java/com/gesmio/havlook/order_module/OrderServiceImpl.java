@@ -24,6 +24,8 @@ import com.gesmio.havlook.order_module.exceptions.OrderCancellationException;
 import com.gesmio.havlook.order_module.exceptions.OrderNotFoundException;
 import com.gesmio.havlook.order_module.exceptions.OrderValidationException;
 
+import com.gesmio.havlook.payment_module.entity.PaymentStatusEnum;
+import com.gesmio.havlook.payment_module.repository.PaymentTransactionRepository;
 import com.gesmio.havlook.product_module.productPrice.entity.ProductVariantPriceEntity;
 import com.gesmio.havlook.product_module.productPrice.repository.ProductVariantPriceRepository;
 
@@ -32,12 +34,12 @@ import com.gesmio.havlook.product_module.productVariant.entity.ProductVariantSta
 import com.gesmio.havlook.product_module.productVariant.repository.ProductVariantRepository;
 
 import com.gesmio.havlook.seller_module.inventory_module.service.InventoryService;
+import com.gesmio.havlook.seller_module.payment_module.service.SellerEarningService;
 
 import com.gesmio.havlook.user_module.entity.User;
 import com.gesmio.havlook.user_module.repository.UserRepository;
 
-import lombok.RequiredArgsConstructor;
-
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -56,7 +58,6 @@ import java.util.Set;
 import java.util.UUID;
 
 @Service
-@RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class OrderServiceImpl implements OrderService {
 
@@ -82,6 +83,37 @@ public class OrderServiceImpl implements OrderService {
     private final ProductVariantPriceRepository productVariantPriceRepository;
     private final ProductVariantDiscountRepository productVariantDiscountRepository;
     private final DeliveryService deliveryService;
+
+    @Autowired(required = false)
+    private SellerEarningService sellerEarningService;
+
+    @Autowired(required = false)
+    private PaymentTransactionRepository paymentTransactionRepository;
+
+    @Autowired
+    public OrderServiceImpl(
+            OrderRepository orderRepository,
+            CartRepository cartRepository,
+            AddressRepository addressRepository,
+            CustomerRepository customerRepository,
+            UserRepository userRepository,
+            InventoryService inventoryService,
+            ProductVariantRepository productVariantRepository,
+            ProductVariantPriceRepository productVariantPriceRepository,
+            ProductVariantDiscountRepository productVariantDiscountRepository,
+            DeliveryService deliveryService
+    ) {
+        this.orderRepository = orderRepository;
+        this.cartRepository = cartRepository;
+        this.addressRepository = addressRepository;
+        this.customerRepository = customerRepository;
+        this.userRepository = userRepository;
+        this.inventoryService = inventoryService;
+        this.productVariantRepository = productVariantRepository;
+        this.productVariantPriceRepository = productVariantPriceRepository;
+        this.productVariantDiscountRepository = productVariantDiscountRepository;
+        this.deliveryService = deliveryService;
+    }
 
     // =========================================================
     // CREATE ORDER
@@ -120,6 +152,10 @@ public class OrderServiceImpl implements OrderService {
                         )
                 );
 
+        if (!customer.isActive()) {
+            throw new OrderValidationException("Customer account is inactive");
+        }
+
         Address address = addressRepository
                 .findByIdAndCustomer(
                         request.getAddressId(),
@@ -132,7 +168,7 @@ public class OrderServiceImpl implements OrderService {
                 );
 
         Cart cart = cartRepository
-                .findByUser(user)
+                .findByUserForUpdate(user)
                 .orElseThrow(() ->
                         new OrderNotFoundException(
                                 "Cart not found"
@@ -375,7 +411,18 @@ public class OrderServiceImpl implements OrderService {
 
         order.setStatus(OrderStatus.CANCELLED);
 
-        return mapToResponse(orderRepository.save(order));
+        OrderEntity savedCancelled = orderRepository.save(order);
+        if (sellerEarningService != null
+                && order.getPaymentMethod() == PaymentMethod.ONLINE
+                && order.getPaymentStatus() == PaymentStatus.PAID) {
+            try {
+                sellerEarningService.markEarningsRefunded(savedCancelled);
+            } catch (RuntimeException ignored) {
+                // Keep cancellation resilient if earnings were not yet recorded or already paid.
+            }
+        }
+
+        return mapToResponse(savedCancelled);
     }
 
     // =========================================================
@@ -423,6 +470,16 @@ public class OrderServiceImpl implements OrderService {
             order.setStatus(OrderStatus.CANCELLED);
 
             orderRepository.save(order);
+
+            if (paymentTransactionRepository != null) {
+                paymentTransactionRepository.findByOrderForUpdate(order).ifPresent(tx -> {
+                    if (tx.getStatus() == PaymentStatusEnum.CREATED) {
+                        tx.setStatus(PaymentStatusEnum.EXPIRED);
+                        tx.setFailureReason("Order expired before payment completion");
+                        paymentTransactionRepository.save(tx);
+                    }
+                });
+            }
         }
     }
 
@@ -516,6 +573,14 @@ public class OrderServiceImpl implements OrderService {
                     && order.getPaymentStatus() == PaymentStatus.PENDING) {
 
                 order.setPaymentStatus(PaymentStatus.FAILED);
+            } else if (sellerEarningService != null
+                    && order.getPaymentMethod() == PaymentMethod.ONLINE
+                    && order.getPaymentStatus() == PaymentStatus.PAID) {
+                try {
+                    sellerEarningService.markEarningsRefunded(order);
+                } catch (RuntimeException ignored) {
+                    // Keep admin cancellation resilient when earnings are absent/paid.
+                }
             }
         }
 
@@ -527,6 +592,9 @@ public class OrderServiceImpl implements OrderService {
                     && order.getPaymentStatus() == PaymentStatus.PENDING) {
 
                 order.setPaymentStatus(PaymentStatus.PAID);
+                if (sellerEarningService != null) {
+                    sellerEarningService.createEarningsForOrder(order);
+                }
             }
         }
 

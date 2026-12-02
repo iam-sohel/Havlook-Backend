@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -59,24 +60,15 @@ public class SellerAnalyticsServiceImpl implements SellerAnalyticsService {
             );
         }
 
-        /*
-         * Existing OrderItemRepository is used.
-         * Do NOT create another OrderItemRepository inside analytics package.
-         */
+        LocalDateTime fromDateTime = effectiveFrom.atStartOfDay();
+        LocalDateTime toExclusive = effectiveTo.plusDays(1).atStartOfDay();
+
         List<OrderItemEntity> orderItems =
-                orderItemRepository.findAll()
-                        .stream()
-                        .filter(item -> isSellerOrderItem(item, sellerId))
-                        .filter(item -> item.getOrder() != null)
-                        .filter(item -> item.getOrder().getCreatedAt() != null)
-                        .filter(item -> isWithinDateRange(
-                                item.getOrder()
-                                        .getCreatedAt()
-                                        .toLocalDate(),
-                                effectiveFrom,
-                                effectiveTo
-                        ))
-                        .toList();
+                orderItemRepository.findSellerOrderItemsWithinDateRange(
+                        sellerId,
+                        fromDateTime,
+                        toExclusive
+                );
 
         /*
          * Sales are considered only for delivered orders.

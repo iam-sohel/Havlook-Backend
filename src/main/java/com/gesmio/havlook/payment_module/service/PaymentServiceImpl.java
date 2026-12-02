@@ -1,8 +1,10 @@
 package com.gesmio.havlook.payment_module.service;
 
 import com.gesmio.havlook.order_module.OrderEntity;
+import com.gesmio.havlook.order_module.OrderItemEntity;
 import com.gesmio.havlook.order_module.OrderRepository;
 import com.gesmio.havlook.order_module.OrderStatus;
+import com.gesmio.havlook.order_module.PaymentStatus;
 import com.gesmio.havlook.payment_module.exceptions.PaymentGatewayException;
 import com.gesmio.havlook.payment_module.exceptions.PaymentNotFoundException;
 import com.gesmio.havlook.payment_module.exceptions.PaymentValidationException;
@@ -14,6 +16,8 @@ import com.gesmio.havlook.payment_module.dto.VerifyPaymentRequestDTO;
 import com.gesmio.havlook.payment_module.entity.PaymentStatusEnum;
 import com.gesmio.havlook.payment_module.entity.PaymentTransaction;
 import com.gesmio.havlook.payment_module.repository.PaymentTransactionRepository;
+import com.gesmio.havlook.seller_module.payment_module.entity.SellerEarningStatus;
+import com.gesmio.havlook.seller_module.payment_module.repository.SellerEarningRepository;
 import com.gesmio.havlook.seller_module.payment_module.service.SellerEarningService;
 import com.gesmio.havlook.user_module.entity.User;
 import com.gesmio.havlook.user_module.repository.UserRepository;
@@ -22,6 +26,7 @@ import com.razorpay.Refund;
 import com.razorpay.Utils;
 import lombok.RequiredArgsConstructor;
 import org.json.JSONObject;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +47,9 @@ public class PaymentServiceImpl implements PaymentService {
     private final OrderRepository orderRepository;
 
     private final UserRepository userRepository;
+
+    @Autowired(required = false)
+    private SellerEarningRepository sellerEarningRepository;
 
     @Value("${razorpay.key.id}")
     private String keyId;
@@ -393,6 +401,9 @@ public class PaymentServiceImpl implements PaymentService {
             order.setStatus(
                     OrderStatus.CONFIRMED
             );
+            order.setPaymentStatus(
+                    PaymentStatus.PAID
+            );
 
             paymentRepository.save(
                     transaction
@@ -575,6 +586,23 @@ public class PaymentServiceImpl implements PaymentService {
                     razorpayStatus
             )) {
 
+                if (transaction.getRazorpayPaymentId() == null ||
+                        transaction.getRazorpayPaymentId().isBlank()) {
+                    java.util.List<com.razorpay.Payment> rzpPayments =
+                            razorpayClient.orders.fetchPayments(
+                                    transaction.getRazorpayOrderId()
+                            );
+                    if (rzpPayments != null) {
+                        for (com.razorpay.Payment p : rzpPayments) {
+                            String pStatus = p.get("status");
+                            if ("captured".equalsIgnoreCase(pStatus)) {
+                                transaction.setRazorpayPaymentId(p.get("id"));
+                                break;
+                            }
+                        }
+                    }
+                }
+
                 transaction.setStatus(
                         PaymentStatusEnum.SUCCESS
                 );
@@ -587,15 +615,13 @@ public class PaymentServiceImpl implements PaymentService {
                     order.setStatus(
                             OrderStatus.CONFIRMED
                     );
-
-                    orderRepository.save(
-                            order
-                    );
                 }
+                order.setPaymentStatus(PaymentStatus.PAID);
+                orderRepository.save(order);
 
             } else if ("attempted".equalsIgnoreCase(
                     razorpayStatus
-            )) {
+            ) || "created".equalsIgnoreCase(razorpayStatus)) {
 
                 transaction.setStatus(
                         PaymentStatusEnum.CREATED
@@ -733,6 +759,37 @@ public class PaymentServiceImpl implements PaymentService {
             );
         }
 
+        boolean isAdmin = user.getRole() != null
+                && "ADMIN".equalsIgnoreCase(user.getRole().getName());
+        boolean customerRefundableStatus =
+                order.getStatus() == OrderStatus.CANCELLED
+                        || order.getStatus() == OrderStatus.RETURN_APPROVED
+                        || order.getStatus() == OrderStatus.RETURNED;
+        boolean adminRefundableStatus =
+                customerRefundableStatus
+                        || order.getStatus() == OrderStatus.CONFIRMED
+                        || order.getStatus() == OrderStatus.PROCESSING;
+
+        if (!(isAdmin ? adminRefundableStatus : customerRefundableStatus)) {
+            throw new PaymentValidationException(
+                    "Order cannot be refunded in status: " + order.getStatus()
+            );
+        }
+
+        if (sellerEarningRepository != null && order.getItems() != null) {
+            for (OrderItemEntity item : order.getItems()) {
+                if (item != null && item.getId() != null) {
+                    sellerEarningRepository.findByOrderItemId(item.getId()).ifPresent(earning -> {
+                        if (earning.getStatus() == SellerEarningStatus.PAID) {
+                            throw new PaymentValidationException(
+                                    "Order cannot be automatically refunded after seller payout"
+                            );
+                        }
+                    });
+                }
+            }
+        }
+
         try {
 
             RazorpayClient razorpayClient =
@@ -857,6 +914,9 @@ public class PaymentServiceImpl implements PaymentService {
              */
             order.setStatus(
                     OrderStatus.REFUNDED
+            );
+            order.setPaymentStatus(
+                    PaymentStatus.REFUNDED
             );
 
             orderRepository.save(
@@ -1040,6 +1100,9 @@ public class PaymentServiceImpl implements PaymentService {
         if (order.getStatus() !=
                 OrderStatus.PENDING) {
 
+            if (transaction.getRazorpayPaymentId() == null || transaction.getRazorpayPaymentId().isBlank()) {
+                transaction.setRazorpayPaymentId(razorpayPaymentId);
+            }
             transaction.setFailureReason(
                     "Payment captured after order was no longer pending"
             );
@@ -1056,6 +1119,9 @@ public class PaymentServiceImpl implements PaymentService {
          */
         if (isPaymentExpired(order)) {
 
+            if (transaction.getRazorpayPaymentId() == null || transaction.getRazorpayPaymentId().isBlank()) {
+                transaction.setRazorpayPaymentId(razorpayPaymentId);
+            }
             transaction.setStatus(
                     PaymentStatusEnum.EXPIRED
             );
@@ -1127,6 +1193,9 @@ public class PaymentServiceImpl implements PaymentService {
 
         order.setStatus(
                 OrderStatus.CONFIRMED
+        );
+        order.setPaymentStatus(
+                PaymentStatus.PAID
         );
 
         paymentRepository.save(
@@ -1337,6 +1406,9 @@ public class PaymentServiceImpl implements PaymentService {
 
         order.setStatus(
                 OrderStatus.REFUNDED
+        );
+        order.setPaymentStatus(
+                PaymentStatus.REFUNDED
         );
 
         orderRepository.save(

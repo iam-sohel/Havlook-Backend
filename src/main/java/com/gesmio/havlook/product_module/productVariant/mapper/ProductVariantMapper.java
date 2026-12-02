@@ -22,7 +22,7 @@ public class ProductVariantMapper {
 
         return ProductVariantResponse.builder()
                 .id(variant.getId())
-                .productId(variant.getId())
+                .productId(variant.getProductEntity() != null ? variant.getProductEntity().getId() : null)
                 .sku(variant.getSku())
                 .status(variant.getStatus())
                 .build();

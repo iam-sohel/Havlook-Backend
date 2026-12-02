@@ -3,6 +3,7 @@ package com.gesmio.havlook.address_module.controller;
 import com.gesmio.havlook.address_module.dto.AddressRequestDTO;
 import com.gesmio.havlook.address_module.dto.AddressResponseDTO;
 import com.gesmio.havlook.address_module.service.AddressService;
+import com.gesmio.havlook.auth_module.security.CustomUserDetails;
 import com.gesmio.havlook.common.dto.CommonResponseDto;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -12,6 +13,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
@@ -38,7 +40,7 @@ public class AddressController {
             @Valid @RequestBody AddressRequestDTO requestDto
     ) {
 
-        Long userId = Long.valueOf(authentication.getName());
+        Long userId = getAuthenticatedUserId(authentication);
 
         AddressResponseDTO response =
                 addressService.addAddress(
@@ -66,7 +68,7 @@ public class AddressController {
             Authentication authentication
     ) {
 
-        Long userId = Long.valueOf(authentication.getName());
+        Long userId = getAuthenticatedUserId(authentication);
 
         List<AddressResponseDTO> response =
                 addressService.getUserAddresses(userId);
@@ -92,7 +94,7 @@ public class AddressController {
             @PathVariable Long id
     ) {
 
-        Long userId = Long.valueOf(authentication.getName());
+        Long userId = getAuthenticatedUserId(authentication);
 
         AddressResponseDTO response =
                 addressService.getAddressById(
@@ -122,7 +124,7 @@ public class AddressController {
             @Valid @RequestBody AddressRequestDTO requestDto
     ) {
 
-        Long userId = Long.valueOf(authentication.getName());
+        Long userId = getAuthenticatedUserId(authentication);
 
         AddressResponseDTO response =
                 addressService.updateAddress(
@@ -152,7 +154,7 @@ public class AddressController {
             @PathVariable Long id
     ) {
 
-        Long userId = Long.valueOf(authentication.getName());
+        Long userId = getAuthenticatedUserId(authentication);
 
         addressService.deleteAddress(
                 userId,
@@ -180,7 +182,7 @@ public class AddressController {
             @PathVariable Long id
     ) {
 
-        Long userId = Long.valueOf(authentication.getName());
+        Long userId = getAuthenticatedUserId(authentication);
 
         AddressResponseDTO response =
                 addressService.setDefaultAddress(
@@ -195,5 +197,20 @@ public class AddressController {
                         response
                 )
         );
+    }
+
+    private Long getAuthenticatedUserId(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new AccessDeniedException("Authenticated user is required");
+        }
+        if (authentication.getPrincipal() instanceof CustomUserDetails userDetails
+                && userDetails.getUserId() != null) {
+            return userDetails.getUserId();
+        }
+        try {
+            return Long.valueOf(authentication.getName());
+        } catch (NumberFormatException ex) {
+            throw new AccessDeniedException("Invalid authenticated user principal");
+        }
     }
 }

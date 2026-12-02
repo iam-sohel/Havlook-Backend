@@ -155,7 +155,7 @@ class AuthServiceImplTest {
 
             when(userRepository.findByEmailIgnoreCase("sohel@test.com")).thenReturn(Optional.of(activeCustomer));
             when(passwordEncoder.matches("Pass@123", "encoded-pass")).thenReturn(true);
-            when(jwtUtil.generateAccessToken(10L, "sohel@test.com", "CUSTOMER")).thenReturn("access-jwt");
+            when(jwtUtil.generateAccessToken(10L, "sohel@test.com", "CUSTOMER", 0)).thenReturn("access-jwt");
             when(refreshTokenService.createRefreshToken(activeCustomer)).thenReturn("refresh-jwt");
 
             LoginResponse res = authService.login(req);
@@ -230,7 +230,7 @@ class AuthServiceImplTest {
                     .build();
 
             when(refreshTokenService.validateRefreshToken("raw-refresh")).thenReturn(oldToken);
-            when(jwtUtil.generateAccessToken(10L, "sohel@test.com", "CUSTOMER")).thenReturn("new-access");
+            when(jwtUtil.generateAccessToken(10L, "sohel@test.com", "CUSTOMER", 0)).thenReturn("new-access");
             when(refreshTokenService.createRefreshToken(activeCustomer)).thenReturn("new-refresh");
 
             TokenRefreshResponse res = authService.refreshAccessToken(new RefreshTokenRequest("raw-refresh"));
@@ -268,8 +268,8 @@ class AuthServiceImplTest {
                     .verified(false)
                     .build();
 
-            when(emailOtpRepository.findTopByEmailIgnoreCaseAndVerifiedFalseOrderByCreatedAtDesc("sohel@test.com"))
-                    .thenReturn(Optional.of(otpEntity));
+            when(emailOtpRepository.findUnverifiedByEmailForUpdate("sohel@test.com"))
+                    .thenReturn(java.util.List.of(otpEntity));
 
             VerifyEmailOtpRequest req = VerifyEmailOtpRequest.builder()
                     .email("sohel@test.com")
@@ -295,8 +295,8 @@ class AuthServiceImplTest {
                     .verified(false)
                     .build();
 
-            when(emailOtpRepository.findTopByEmailIgnoreCaseAndVerifiedFalseOrderByCreatedAtDesc("sohel@test.com"))
-                    .thenReturn(Optional.of(otpEntity));
+            when(emailOtpRepository.findUnverifiedByEmailForUpdate("sohel@test.com"))
+                    .thenReturn(java.util.List.of(otpEntity));
 
             VerifyEmailOtpRequest req = VerifyEmailOtpRequest.builder()
                     .email("sohel@test.com")
@@ -352,10 +352,87 @@ class AuthServiceImplTest {
             authService.resetPassword(req);
 
             assertThat(activeCustomer.getPassword()).isEqualTo("new-encoded");
+            assertThat(activeCustomer.getEffectiveTokenVersion()).isEqualTo(1);
             assertThat(resetOtp.getResetTokenHash()).isNull();
             verify(refreshTokenService).revokeAllUserTokens(10L);
             verify(userRepository).save(activeCustomer);
             verify(passwordResetOtpRepository).save(resetOtp);
+        }
+
+        @Test
+        @DisplayName("Should reject password reset for disabled account")
+        void resetPassword_disabledAccount_shouldThrow() throws Exception {
+            activeCustomer.setEnabled(false);
+            String rawToken = "valid-reset-token";
+            PasswordResetOtp resetOtp = PasswordResetOtp.builder()
+                    .email("sohel@test.com")
+                    .verified(true)
+                    .resetTokenHash(sha256Base64(rawToken))
+                    .resetTokenExpiresAt(LocalDateTime.now().plusMinutes(5))
+                    .build();
+
+            when(passwordResetOtpRepository.findByResetTokenHash(sha256Base64(rawToken)))
+                    .thenReturn(Optional.of(resetOtp));
+            when(userRepository.findByEmailIgnoreCase("sohel@test.com"))
+                    .thenReturn(Optional.of(activeCustomer));
+
+            ResetPasswordRequest req = ResetPasswordRequest.builder()
+                    .resetToken(rawToken)
+                    .newPassword("NewPass@123")
+                    .confirmPassword("NewPass@123")
+                    .build();
+
+            assertThatThrownBy(() -> authService.resetPassword(req))
+                    .isInstanceOf(TokenException.class)
+                    .hasMessageContaining("disabled");
+        }
+    }
+
+    @Nested
+    @DisplayName("Hardening Guards: MSG91 Phone Binding, SendOTP & Logout")
+    class HardeningGuardsTests {
+
+        @Test
+        @DisplayName("sendEmailOtp should reject unknown emails without pending registration")
+        void sendEmailOtp_noPendingRegistration_shouldThrow() {
+            SendEmailOtpRequest req = SendEmailOtpRequest.builder().email("stranger@test.com").build();
+            when(userRepository.existsByEmailIgnoreCase("stranger@test.com")).thenReturn(false);
+            when(pendingRegistrationRepository.findByEmailIgnoreCase("stranger@test.com"))
+                    .thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> authService.sendEmailOtp(req))
+                    .isInstanceOf(PendingRegistrationNotFoundException.class);
+            verify(emailService, never()).sendEmail(anyString(), anyString(), anyString());
+        }
+
+        @Test
+        @DisplayName("verifyPhoneOtpWidget should reject token belonging to different phone number")
+        void verifyPhoneOtpWidget_phoneMismatch_shouldThrow() {
+            PendingRegistration pending = PendingRegistration.builder()
+                    .phone("9876543210")
+                    .expiresAt(LocalDateTime.now().plusMinutes(10))
+                    .build();
+
+            when(pendingRegistrationRepository.findByPhoneForUpdate("9876543210"))
+                    .thenReturn(Optional.of(pending));
+            when(msg91WidgetService.verifyAccessTokenForPhone("attacker-tok", "9876543210"))
+                    .thenReturn(false);
+
+            assertThatThrownBy(() -> authService.verifyPhoneOtpWidget("9876543210", "attacker-tok"))
+                    .isInstanceOf(OtpVerificationException.class);
+            assertThat(pending.isPhoneVerified()).isFalse();
+        }
+
+        @Test
+        @DisplayName("logout should increment tokenVersion and revoke all refresh tokens")
+        void logout_shouldBumpTokenVersionAndRevokeRefreshTokens() {
+            when(userRepository.findById(10L)).thenReturn(Optional.of(activeCustomer));
+
+            authService.logout(10L);
+
+            assertThat(activeCustomer.getEffectiveTokenVersion()).isEqualTo(1);
+            verify(userRepository).save(activeCustomer);
+            verify(refreshTokenService).revokeAllUserTokens(10L);
         }
     }
 }

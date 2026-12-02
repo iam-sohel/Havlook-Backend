@@ -37,6 +37,16 @@ public class BulkProductService {
 
         for (int i = 0; i < requests.size(); i++) {
             SellerProductCreateRequest request = requests.get(i);
+            if (request == null) {
+                results.add(new BulkProductItemResult(
+                        i + 1,
+                        "Unknown",
+                        false,
+                        "Product entry cannot be null",
+                        null
+                ));
+                continue;
+            }
 
             String productName = request.getName() == null
                     ? "Unknown"

@@ -10,7 +10,9 @@ import com.gesmio.havlook.product_module.productImage.dto.ProductImageUpdateRequ
 import com.gesmio.havlook.product_module.productImage.entity.ProductImageEntity;
 import com.gesmio.havlook.product_module.product_base.entity.ProductEntity;
 import com.gesmio.havlook.product_module.product_base.repository.ProductRepository;
+import com.gesmio.havlook.product_module.product_base.service.ProductOwnershipValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,7 @@ public class ProductImageServiceImpl
     private final ProductImageRepository productImageRepository;
     private final ProductRepository productRepository;
     private final ProductImageMapper productImageMapper;
+    private final ProductOwnershipValidator ownershipValidator;
 
     // =========================================================
     // CREATE IMAGE
@@ -43,6 +46,8 @@ public class ProductImageServiceImpl
                                         + request.getProductId()
                         )
                 );
+
+        ownershipValidator.validateProductOwnership(product);
 
         ProductImageEntity image =
                 productImageMapper.toEntity(request);
@@ -118,7 +123,8 @@ public class ProductImageServiceImpl
     public List<ProductImageResponse> getAllImages() {
 
         return productImageRepository
-                .findAll()
+                .findAll(PageRequest.of(0, 100))
+                .getContent()
                 .stream()
                 .map(productImageMapper::toResponse)
                 .toList();
@@ -168,6 +174,9 @@ public class ProductImageServiceImpl
                                 )
                         );
 
+        ownershipValidator.validateProductOwnership(image.getProductEntity());
+        boolean wasPrimary = Boolean.TRUE.equals(image.getIsPrimary());
+
         /*
          * Update image fields.
          */
@@ -198,6 +207,21 @@ public class ProductImageServiceImpl
                     .forEach(existing ->
                             existing.setIsPrimary(false)
                     );
+        } else if (wasPrimary) {
+            List<ProductImageEntity> otherImages =
+                    productImageRepository
+                            .findByProductEntity_IdOrderByDisplayOrderAsc(
+                                    image.getProductEntity().getId()
+                            )
+                            .stream()
+                            .filter(existing -> !existing.getId().equals(image.getId()))
+                            .toList();
+            if (!otherImages.isEmpty()) {
+                otherImages.get(0).setIsPrimary(true);
+                productImageRepository.save(otherImages.get(0));
+            } else {
+                image.setIsPrimary(true);
+            }
         }
 
         ProductImageEntity updatedImage =
@@ -223,6 +247,8 @@ public class ProductImageServiceImpl
                                                 + id
                                 )
                         );
+
+        ownershipValidator.validateProductOwnership(image.getProductEntity());
 
         Long productId =
                 image.getProductEntity().getId();

@@ -1,5 +1,6 @@
 package com.gesmio.havlook.auth_module.dto;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import lombok.*;
@@ -18,6 +19,7 @@ public class VerifyResetOtpRequest {
     )
     private String otp;
 
+    @Email(message = "Invalid email format")
     private String email;
 
     @Pattern(

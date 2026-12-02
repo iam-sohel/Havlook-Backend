@@ -2,11 +2,14 @@ package com.gesmio.havlook.auth_module.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gesmio.havlook.auth_module.util.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -76,17 +79,24 @@ public class SecurityConfig {
                         .permitAll()
 
                         // =================================================
-                        // SWAGGER / OPENAPI
+                        // SPRING ERROR DISPATCH & HEALTH CHECK
+                        // =================================================
+                        .dispatcherTypeMatchers(DispatcherType.ERROR)
+                        .permitAll()
+                        .requestMatchers("/error", "/api/health/**")
+                        .permitAll()
+
+                        // =================================================
+                        // SWAGGER / OPENAPI (ADMIN ONLY)
                         // =================================================
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**",
                                 "/swagger-resources/**",
-                                "/webjars/**",
-                                "/api/health/**"
+                                "/webjars/**"
                         )
-                        .permitAll()
+                        .hasRole("ADMIN")
 
                         // =================================================
                         // PUBLIC AUTHENTICATION APIs
@@ -212,6 +222,22 @@ public class SecurityConfig {
                         // =================================================
                         .anyRequest()
                         .authenticated()
+                )
+
+                // =========================================================
+                // JSON 401 / 403 AUTHENTICATION & ACCESS HANDLERS
+                // =========================================================
+                .exceptionHandling(ex -> ex
+                        .authenticationEntryPoint((request, response, authException) -> {
+                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.getWriter().write("{\"success\":false,\"message\":\"Authentication required\",\"data\":null,\"errorCode\":\"UNAUTHORIZED\"}");
+                        })
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                            response.getWriter().write("{\"success\":false,\"message\":\"Access denied\",\"data\":null,\"errorCode\":\"FORBIDDEN\"}");
+                        })
                 )
 
                 // =========================================================

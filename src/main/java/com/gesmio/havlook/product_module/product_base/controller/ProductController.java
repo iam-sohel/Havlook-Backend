@@ -120,23 +120,36 @@ public class ProductController {
             @RequestParam(defaultValue = "createdAt,asc") String sort
     ) {
 
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), 100);
+
         String[] sortParts =
-                sort.split(",");
+                (sort != null && !sort.isBlank())
+                        ? sort.split(",")
+                        : new String[]{"createdAt", "asc"};
+
+        String rawField = sortParts.length > 0 && !sortParts[0].isBlank()
+                ? sortParts[0].trim()
+                : "createdAt";
+        String sortField = switch (rawField) {
+            case "id", "name", "slug", "createdAt", "updatedAt" -> rawField;
+            default -> throw new IllegalArgumentException("Unsupported sort field: " + rawField);
+        };
 
         Sort.Direction direction =
-                sortParts.length > 1
+                sortParts.length > 1 && !sortParts[1].isBlank()
                         ? Sort.Direction.fromString(
-                        sortParts[1]
+                        sortParts[1].trim()
                 )
                         : Sort.Direction.ASC;
 
         Pageable pageable =
                 PageRequest.of(
-                        page,
-                        size,
+                        safePage,
+                        safeSize,
                         Sort.by(
                                 direction,
-                                sortParts[0]
+                                sortField
                         )
                 );
 
@@ -198,8 +211,8 @@ public class ProductController {
     ) {
 
         Pageable pageable = PageRequest.of(
-                page,
-                size,
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.ASC, "name")
         );
 
@@ -232,8 +245,8 @@ public class ProductController {
     ) {
 
         Pageable pageable = PageRequest.of(
-                page,
-                size,
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.ASC, "name")
         );
 

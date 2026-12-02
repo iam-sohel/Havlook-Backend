@@ -190,7 +190,7 @@ public class InventoryServiceImpl implements InventoryService {
         Seller seller = getSellerByUserId(userId);
 
         InventoryItem item = inventoryItemRepository
-                .findById(inventoryItemId)
+                .findByIdForUpdate(inventoryItemId)
                 .orElseThrow(() ->
                         new InventoryItemNotFoundException(
                                 "Inventory item not found"
@@ -200,16 +200,6 @@ public class InventoryServiceImpl implements InventoryService {
         Warehouse warehouse = item.getInventory().getWarehouse();
 
         verifyWarehouseOwnership(warehouse, seller);
-
-        int reserved = safeStock(item.getReservedStock());
-
-        if (request.getAvailableStock() < reserved) {
-            throw new InventoryStockException(
-                    "Available stock cannot be less than reserved stock. "
-                            + "Reserved stock: " + reserved
-                            + ", requested: " + request.getAvailableStock()
-            );
-        }
 
         item.setAvailableStock(request.getAvailableStock());
 

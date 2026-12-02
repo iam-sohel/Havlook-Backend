@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.core.annotation.Order;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.stream.Collectors;
@@ -15,6 +16,7 @@ import java.util.stream.Collectors;
  * Handles exceptions thrown by seller inventory endpoints so errors return
  * structured JSON responses instead of falling through to Spring Security /error.
  */
+@Order(0)
 @RestControllerAdvice(
         basePackages = "com.gesmio.havlook.seller_module.inventory_module.controller"
 )

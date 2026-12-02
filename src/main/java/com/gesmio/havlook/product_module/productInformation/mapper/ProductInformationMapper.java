@@ -33,7 +33,7 @@ public class ProductInformationMapper {
 
         return ProductInformationResponse.builder()
                 .id(information.getId())
-                .productId(information.getId())
+                .productId(information.getProductEntity() != null ? information.getProductEntity().getId() : null)
                 .shortDescription(information.getShortDescription())
                 .longDescription(information.getLongDescription())
                 .warranty(information.getWarranty())

@@ -50,6 +50,15 @@ public class JwtUtil {
             String email,
             String role
     ) {
+        return generateAccessToken(userId, email, role, 0);
+    }
+
+    public String generateAccessToken(
+            Long userId,
+            String email,
+            String role,
+            Integer tokenVersion
+    ) {
 
         if (userId == null) {
             throw new IllegalArgumentException(
@@ -72,6 +81,7 @@ public class JwtUtil {
         var builder = Jwts.builder()
                 .subject(userId.toString())
                 .claim("role", role)
+                .claim("tv", tokenVersion != null ? tokenVersion : 0)
                 .issuedAt(now)
                 .expiration(expiry);
 
@@ -108,10 +118,16 @@ public class JwtUtil {
     // =========================================================
 
     public Long extractUserId(String token) {
+        return extractUserId(extractAllClaims(token));
+    }
 
-        String subject =
-                extractAllClaims(token)
-                        .getSubject();
+    public Long extractUserId(Claims claims) {
+
+        if (claims == null) {
+            return null;
+        }
+
+        String subject = claims.getSubject();
 
         if (subject == null || subject.isBlank()) {
             return null;
@@ -122,6 +138,17 @@ public class JwtUtil {
         } catch (NumberFormatException ex) {
             return null;
         }
+    }
+
+    public Integer extractTokenVersion(Claims claims) {
+        if (claims == null) {
+            return null;
+        }
+        Object tv = claims.get("tv");
+        if (tv instanceof Number num) {
+            return num.intValue();
+        }
+        return null;
     }
 
 

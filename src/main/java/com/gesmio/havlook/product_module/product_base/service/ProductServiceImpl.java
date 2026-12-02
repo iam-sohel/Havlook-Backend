@@ -145,10 +145,14 @@ public class ProductServiceImpl implements ProductService {
             throw new AccessDeniedException("Authenticated user ID not found");
         }
 
-        return sellerRepository.findByUserId(userId)
+        Seller seller = sellerRepository.findByUserId(userId)
                 .orElseThrow(() ->
                         new AccessDeniedException(
                                 "Seller profile not found for authenticated user"));
+        if (!seller.isActive()) {
+            throw new AccessDeniedException("Seller account is inactive");
+        }
+        return seller;
     }
 
     private void validateProductOwnership(ProductEntity product) {
@@ -162,6 +166,9 @@ public class ProductServiceImpl implements ProductService {
         }
 
         Seller authenticatedSeller = getAuthenticatedSeller();
+        if (!authenticatedSeller.isVerified()) {
+            throw new AccessDeniedException("Seller account must be verified before creating products");
+        }
 
         if (product.getSeller() == null ||
                 product.getSeller().getId() == null ||
@@ -184,6 +191,9 @@ public class ProductServiceImpl implements ProductService {
         // Seller identity comes only from the authenticated JWT principal.
         // Admin seller assignment is intentionally not inferred from request data.
         Seller authenticatedSeller = getAuthenticatedSeller();
+        if (!authenticatedSeller.isVerified()) {
+            throw new AccessDeniedException("Seller account must be verified before creating products");
+        }
 
         validateSlugForCreate(request.getSlug());
 
