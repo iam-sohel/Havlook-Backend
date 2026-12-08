@@ -1,8 +1,8 @@
 package com.gesmio.havlook.product_module.product_base.service;
 import com.gesmio.havlook.auth_module.security.CustomUserDetails;
+import com.gesmio.havlook.product_module.product_base.repository.HomepageProductRepository;
 import com.gesmio.havlook.seller_module.seller.entity.Seller;
 import com.gesmio.havlook.seller_module.seller.repository.SellerRepository;
-
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -82,6 +82,8 @@ import java.util.stream.Collectors;
 @Transactional
 public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
+
+    private final HomepageProductRepository homepageProductRepository;
 
     private final ProductMapper productMapper;
 
@@ -755,108 +757,150 @@ public class ProductServiceImpl implements ProductService {
         return productPage.map(
                 product -> detailsByProductId.get(product.getId())
         );
-    }private Map<Long, ProductDetailsResponse> buildProductDetailsBatch(
+    }
+
+    private Map<Long, ProductDetailsResponse> buildProductDetailsBatch(
             List<ProductEntity> products
     ) {
+        long batchStart = System.nanoTime();
+
+        if (products == null || products.isEmpty()) {
+            log.info("PRODUCT_BATCH | No products to process");
+            return Collections.emptyMap();
+        }
+
         List<Long> productIds = products.stream()
                 .map(ProductEntity::getId)
                 .toList();
 
-        // 1. Batch-load specifications
-        Map<Long, List<ProductSpecification>> specificationsByProductId =
+        // 1. Batch-load specifications. Keep repository time separate from grouping time.
+        long stageStart = System.nanoTime();
+        List<ProductSpecification> specificationRows =
                 productSpecificationRepository
-                        .findByProductEntity_IdInOrderBySpecificationNameAsc(
-                                productIds
-                        )
-                        .stream()
-                        .collect(Collectors.groupingBy(
-                                specification ->
-                                        specification.getProductEntity().getId()
-                        ));
+                        .findByProductEntity_IdInOrderBySpecificationNameAsc(productIds);
+        log.info("PRODUCT_BATCH | Specifications query: {} ms | Rows: {}",
+                (System.nanoTime() - stageStart) / 1_000_000.0,
+                specificationRows.size());
 
-        // 2. Batch-load images
-        Map<Long, List<ProductImageEntity>> imagesByProductId =
+        stageStart = System.nanoTime();
+        Map<Long, List<ProductSpecification>> specificationsByProductId =
+                specificationRows.stream()
+                        .collect(Collectors.groupingBy(
+                                specification -> specification.getProductEntity().getId()
+                        ));
+        log.info("PRODUCT_BATCH | Specifications grouping: {} ms",
+                (System.nanoTime() - stageStart) / 1_000_000.0);
+
+        // 2. Batch-load images.
+        stageStart = System.nanoTime();
+        List<ProductImageEntity> imageRows =
                 productImageRepository
-                        .findByProductEntity_IdInOrderByDisplayOrderAsc(
-                                productIds
-                        )
-                        .stream()
-                        .collect(Collectors.groupingBy(
-                                image -> image.getProductEntity().getId()
-                        ));
+                        .findByProductEntity_IdInOrderByDisplayOrderAsc(productIds);
+        log.info("PRODUCT_BATCH | Images query: {} ms | Rows: {}",
+                (System.nanoTime() - stageStart) / 1_000_000.0,
+                imageRows.size());
 
-        // 3. Batch-load active variants
+        stageStart = System.nanoTime();
+        Map<Long, List<ProductImageEntity>> imagesByProductId =
+                imageRows.stream()
+                        .collect(Collectors.groupingBy(image -> image.getProductEntity().getId()));
+        log.info("PRODUCT_BATCH | Images grouping: {} ms",
+                (System.nanoTime() - stageStart) / 1_000_000.0);
+
+        // 3. Batch-load active variants.
+        stageStart = System.nanoTime();
         List<ProductVariantEntity> variants =
                 productVariantRepository.findByProductEntity_IdInAndStatus(
                         productIds,
                         ProductVariantStatus.ACTIVE
                 );
+        log.info("PRODUCT_BATCH | Variants query: {} ms | Rows: {}",
+                (System.nanoTime() - stageStart) / 1_000_000.0,
+                variants.size());
 
         List<Long> variantIds = variants.stream()
                 .map(ProductVariantEntity::getId)
                 .toList();
+        log.info("PRODUCT_BATCH | Product IDs: {} | Variant IDs: {}",
+                productIds.size(), variantIds.size());
 
-        // 4. Batch-load attributes
+        // 4. Batch-load attributes.
         Map<Long, List<VariantAttributeEntity>> attributesByVariantId;
-
         if (variantIds.isEmpty()) {
             attributesByVariantId = Collections.emptyMap();
+            log.info("PRODUCT_BATCH | Attributes query skipped: no active variants");
         } else {
-            attributesByVariantId =
-                    variantAttributeRepository
-                            .findByVariantIdInOrderByAttributeNameAsc(
-                                    variantIds
-                            )
-                            .stream()
-                            .collect(Collectors.groupingBy(
-                                    attribute ->
-                                            attribute.getVariant().getId()
-                            ));
+            stageStart = System.nanoTime();
+            List<VariantAttributeEntity> attributeRows =
+                    variantAttributeRepository.findByVariantIdInOrderByAttributeNameAsc(variantIds);
+            log.info("PRODUCT_BATCH | Attributes query: {} ms | Rows: {}",
+                    (System.nanoTime() - stageStart) / 1_000_000.0,
+                    attributeRows.size());
+
+            stageStart = System.nanoTime();
+            attributesByVariantId = attributeRows.stream()
+                    .collect(Collectors.groupingBy(attribute -> attribute.getVariant().getId()));
+            log.info("PRODUCT_BATCH | Attributes grouping: {} ms",
+                    (System.nanoTime() - stageStart) / 1_000_000.0);
         }
 
-        // 5. Batch-load prices
+        // 5. Batch-load prices.
         Map<Long, ProductVariantPriceEntity> pricesByVariantId;
-
         if (variantIds.isEmpty()) {
             pricesByVariantId = Collections.emptyMap();
+            log.info("PRODUCT_BATCH | Prices query skipped: no active variants");
         } else {
-            pricesByVariantId =
-                    productVariantPriceRepository
-                            .findByProductVariantIdIn(variantIds)
-                            .stream()
-                            .collect(Collectors.toMap(
-                                    price -> price.getProductVariant().getId(),
-                                    price -> price,
-                                    (first, second) -> first
-                            ));
+            stageStart = System.nanoTime();
+            List<ProductVariantPriceEntity> priceRows =
+                    productVariantPriceRepository.findByProductVariantIdIn(variantIds);
+            log.info("PRODUCT_BATCH | Prices query: {} ms | Rows: {}",
+                    (System.nanoTime() - stageStart) / 1_000_000.0,
+                    priceRows.size());
+
+            stageStart = System.nanoTime();
+            pricesByVariantId = priceRows.stream()
+                    .collect(Collectors.toMap(
+                            price -> price.getProductVariant().getId(),
+                            price -> price,
+                            (first, second) -> first
+                    ));
+            log.info("PRODUCT_BATCH | Prices grouping: {} ms",
+                    (System.nanoTime() - stageStart) / 1_000_000.0);
         }
 
-        // 6. Batch-load inventory
+        // 6. Batch-load inventory.
         Map<Long, List<InventoryItem>> inventoryByVariantId;
-
         if (variantIds.isEmpty()) {
             inventoryByVariantId = Collections.emptyMap();
+            log.info("PRODUCT_BATCH | Inventory query skipped: no active variants");
         } else {
-            inventoryByVariantId =
-                    inventoryItemRepository
-                            .findByProductVariantIdIn(variantIds)
-                            .stream()
-                            .collect(Collectors.groupingBy(
-                                    item ->
-                                            item.getProductVariant().getId()
-                            ));
+            stageStart = System.nanoTime();
+            List<InventoryItem> inventoryRows =
+                    inventoryItemRepository.findByProductVariantIdIn(variantIds);
+            log.info("PRODUCT_BATCH | Inventory query: {} ms | Rows: {}",
+                    (System.nanoTime() - stageStart) / 1_000_000.0,
+                    inventoryRows.size());
+
+            stageStart = System.nanoTime();
+            inventoryByVariantId = inventoryRows.stream()
+                    .collect(Collectors.groupingBy(item -> item.getProductVariant().getId()));
+            log.info("PRODUCT_BATCH | Inventory grouping: {} ms",
+                    (System.nanoTime() - stageStart) / 1_000_000.0);
         }
 
-        // 7. Group variants by product ID
+        // 7. Group variants by product ID.
+        stageStart = System.nanoTime();
         Map<Long, List<ProductVariantEntity>> variantsByProductId =
                 variants.stream()
                         .collect(Collectors.groupingBy(
-                                variant ->
-                                        variant.getProductEntity().getId()
+                                variant -> variant.getProductEntity().getId()
                         ));
+        log.info("PRODUCT_BATCH | Variants grouping: {} ms",
+                (System.nanoTime() - stageStart) / 1_000_000.0);
 
-        // 8. Assemble existing response DTOs
-        return products.stream()
+        // 8. Assemble existing response DTOs without changing response behavior.
+        stageStart = System.nanoTime();
+        Map<Long, ProductDetailsResponse> result = products.stream()
                 .collect(Collectors.toMap(
                         ProductEntity::getId,
                         product -> {
@@ -976,7 +1020,18 @@ public class ProductServiceImpl implements ProductService {
                                     .build();
                         }
                 ));
+
+        log.info("PRODUCT_BATCH | DTO mapping: {} ms | Products: {}",
+                (System.nanoTime() - stageStart) / 1_000_000.0,
+                result.size());
+        log.info("PRODUCT_BATCH | TOTAL: {} ms | Products: {} | Variants: {}",
+                (System.nanoTime() - batchStart) / 1_000_000.0,
+                products.size(),
+                variants.size());
+
+        return result;
     }
+
     // =========================================================
     // GET PRODUCTS BY CATEGORY
     // =========================================================
@@ -1547,6 +1602,6 @@ public class ProductServiceImpl implements ProductService {
         );
     }
 
+
+
 }
-
-

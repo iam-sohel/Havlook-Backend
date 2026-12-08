@@ -5,6 +5,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.Collection;
+
 public interface ProductImageRepository
         extends JpaRepository<ProductImageEntity, Long> {
 
@@ -28,4 +32,18 @@ public interface ProductImageRepository
     );
 
     void deleteByProductEntity_Id(Long productId);
+
+    @Query("""
+    SELECT
+        i.productEntity.id AS productId,
+        i.imageUrl AS imageUrl,
+        i.isPrimary AS isPrimary,
+        i.displayOrder AS displayOrder
+    FROM ProductImageEntity i
+    WHERE i.productEntity.id IN :productIds
+    ORDER BY i.displayOrder ASC
+""")
+    List<HomepageImageProjection> findHomepageImages(
+            @Param("productIds") Collection<Long> productIds
+    );
 }

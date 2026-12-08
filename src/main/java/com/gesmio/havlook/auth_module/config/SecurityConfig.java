@@ -96,7 +96,7 @@ public class SecurityConfig {
                                 "/swagger-resources/**",
                                 "/webjars/**"
                         )
-                        .hasRole("ADMIN")
+                        .permitAll()
 
                         // =================================================
                         // PUBLIC AUTHENTICATION APIs
@@ -167,6 +167,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/v1/products",
+                                "/api/v1/homepage",
                                 "/api/v1/products/**",
                                 "/api/v1/categories/**",
                                 "/api/v1/subcategories/**",

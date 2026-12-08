@@ -4,6 +4,7 @@ import com.gesmio.havlook.product_module.product_base.dto.ProductCreateRequest;
 import com.gesmio.havlook.product_module.product_base.dto.ProductDetailsResponse;
 import com.gesmio.havlook.product_module.product_base.dto.ProductResponse;
 import com.gesmio.havlook.product_module.product_base.dto.ProductUpdateRequest;
+
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -23,17 +24,31 @@ public interface ProductService {
 
     Page<ProductDetailsResponse> getAllProducts(Pageable pageable);
 
-    Page<ProductResponse> getProductsByCategory(Long categoryId, Pageable pageable);
+    Page<ProductResponse> getProductsByCategory(
+            Long categoryId,
+            Pageable pageable
+    );
 
-    Page<ProductResponse> getProductsBySubCategory(Long subCategoryId, Pageable pageable);
+    Page<ProductResponse> getProductsBySubCategory(
+            Long subCategoryId,
+            Pageable pageable
+    );
 
-    Page<ProductResponse> getProductsByBrand(Long brandId, Pageable pageable);
+    Page<ProductResponse> getProductsByBrand(
+            Long brandId,
+            Pageable pageable
+    );
 
     List<ProductResponse> searchProducts(String keyword);
 
-    ProductResponse updateProduct(Long id, ProductUpdateRequest request);
+    ProductResponse updateProduct(
+            Long id,
+            ProductUpdateRequest request
+    );
 
     void deactivateProduct(Long id);
 
     ProductResponse restoreProduct(Long id);
+
+
 }
