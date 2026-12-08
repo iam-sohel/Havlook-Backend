@@ -9,6 +9,10 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.Collection;
+
 @Repository
 public interface ProductVariantPriceRepository
         extends JpaRepository<ProductVariantPriceEntity, Long> {
@@ -23,5 +27,18 @@ public interface ProductVariantPriceRepository
 
     boolean existsByProductVariantId(
             Long productVariantId
+    );
+
+    @Query("""
+    SELECT
+        p.productVariant.id AS variantId,
+        p.sellingPrice AS sellingPrice,
+        p.mrp AS mrp,
+        p.currency AS currency
+    FROM ProductVariantPriceEntity p
+    WHERE p.productVariant.id IN :variantIds
+""")
+    List<HomepagePriceProjection> findHomepagePrices(
+            @Param("variantIds") Collection<Long> variantIds
     );
 }

@@ -12,6 +12,11 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
+import com.gesmio.havlook.product_module.productVariant.repository.HomepageVariantProjection;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import java.util.Collection;
+
 @Repository
 public interface ProductVariantRepository
         extends JpaRepository<ProductVariantEntity, Long> {
@@ -60,5 +65,18 @@ public interface ProductVariantRepository
     Optional<ProductVariantEntity> findByIdAndStatus(
             Long id,
             ProductVariantStatus status
+    );
+    List<ProductVariantEntity> findByProductEntity_IdInOrderByIdAsc(
+            Collection<Long> productIds
+    );
+
+    @Query("""
+    SELECT v.id AS id, v.productEntity.id AS productId
+    FROM ProductVariantEntity v
+    WHERE v.productEntity.id IN :productIds
+    ORDER BY v.id ASC
+""")
+    List<HomepageVariantProjection> findHomepageVariants(
+            @Param("productIds") Collection<Long> productIds
     );
 }

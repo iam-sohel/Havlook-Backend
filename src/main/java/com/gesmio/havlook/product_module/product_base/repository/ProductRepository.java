@@ -19,10 +19,7 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
 
     boolean existsBySlugIgnoreCase(String slug);
 
-    boolean existsBySlugIgnoreCaseAndIdNot(
-            String slug,
-            Long id
-    );
+    boolean existsBySlugIgnoreCaseAndIdNot(String slug, Long id);
 
     Optional<ProductEntity> findByIdAndStatus(
             Long id,
@@ -40,15 +37,155 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
             Pageable pageable
     );
 
+    // =========================================================
+    // HOMEPAGE - ELECTRONICS
+    // Mobiles + genuine laptop-name matches
+    // =========================================================
+
+    @EntityGraph(attributePaths = {"category", "subCategory"})
+    @Query("""
+        SELECT p
+        FROM ProductEntity p
+        JOIN p.subCategory sc
+        WHERE p.status = :status
+          AND (
+              LOWER(sc.name) = 'mobiles'
+              OR (
+                  LOWER(sc.name) = 'all electronics'
+                  AND (
+                      LOWER(p.name) LIKE '%laptop%'
+                      OR LOWER(p.name) LIKE '%notebook%'
+                      OR LOWER(p.name) LIKE '%macbook%'
+                      OR LOWER(p.name) LIKE '%chromebook%'
+                  )
+                  AND LOWER(p.name) NOT LIKE '%laptop bag%'
+                  AND LOWER(p.name) NOT LIKE '%laptop stand%'
+                  AND LOWER(p.name) NOT LIKE '%laptop table%'
+                  AND LOWER(p.name) NOT LIKE '%laptop sleeve%'
+                  AND LOWER(p.name) NOT LIKE '%laptop adapter%'
+                  AND LOWER(p.name) NOT LIKE '%laptop charger%'
+                  AND LOWER(p.name) NOT LIKE '%laptop cleaning%'
+                  AND LOWER(p.name) NOT LIKE '%laptop warranty%'
+                  AND LOWER(p.name) NOT LIKE '%laptop backpack%'
+                  AND LOWER(p.name) NOT LIKE '%laptop cooling pad%'
+              )
+          )
+        ORDER BY p.createdAt DESC
+        """)
+    List<ProductEntity> findHomepageElectronics(
+            @Param("status") ProductStatus status,
+            Pageable pageable
+    );
+
+    // =========================================================
+    // HOMEPAGE - FASHION
+    // =========================================================
+
+    @EntityGraph(attributePaths = {"category", "subCategory"})
+    @Query("""
+        SELECT p
+        FROM ProductEntity p
+        JOIN p.subCategory sc
+        WHERE p.status = :status
+          AND LOWER(sc.name) IN (
+              'clothing',
+              'men''s fashion',
+              'kids'' fashion'
+          )
+        ORDER BY p.createdAt DESC
+        """)
+    List<ProductEntity> findHomepageFashion(
+            @Param("status") ProductStatus status,
+            Pageable pageable
+    );
+
+    // =========================================================
+    // HOMEPAGE - FEATURED
+    // Electronics + Fashion
+    // =========================================================
+
+    @EntityGraph(attributePaths = {"category", "subCategory"})
+    @Query("""
+        SELECT p
+        FROM ProductEntity p
+        JOIN p.subCategory sc
+        WHERE p.status = :status
+          AND (
+              LOWER(sc.name) IN (
+                  'mobiles',
+                  'clothing',
+                  'men''s fashion',
+                  'kids'' fashion'
+              )
+              OR (
+                  LOWER(sc.name) = 'all electronics'
+                  AND (
+                      LOWER(p.name) LIKE '%laptop%'
+                      OR LOWER(p.name) LIKE '%notebook%'
+                      OR LOWER(p.name) LIKE '%macbook%'
+                      OR LOWER(p.name) LIKE '%chromebook%'
+                  )
+                  AND LOWER(p.name) NOT LIKE '%laptop bag%'
+                  AND LOWER(p.name) NOT LIKE '%laptop stand%'
+                  AND LOWER(p.name) NOT LIKE '%laptop table%'
+                  AND LOWER(p.name) NOT LIKE '%laptop sleeve%'
+                  AND LOWER(p.name) NOT LIKE '%laptop adapter%'
+                  AND LOWER(p.name) NOT LIKE '%laptop charger%'
+                  AND LOWER(p.name) NOT LIKE '%laptop cleaning%'
+                  AND LOWER(p.name) NOT LIKE '%laptop warranty%'
+                  AND LOWER(p.name) NOT LIKE '%laptop backpack%'
+                  AND LOWER(p.name) NOT LIKE '%laptop cooling pad%'
+              )
+          )
+        ORDER BY p.createdAt DESC
+        """)
+    List<ProductEntity> findHomepageFeatured(
+            @Param("status") ProductStatus status,
+            Pageable pageable
+    );
+
+    // =========================================================
+    // HOMEPAGE - ACTIVE DEALS
+    // =========================================================
+
+    @EntityGraph(attributePaths = {"category", "subCategory"})
+    @Query("""
+        SELECT p
+        FROM ProductEntity p
+        WHERE p.status = :status
+          AND EXISTS (
+              SELECT price.id
+              FROM ProductVariantPriceEntity price
+              JOIN price.productVariant variant
+              WHERE variant.productEntity = p
+                AND variant.status = com.gesmio.havlook.product_module.productVariant.entity.ProductVariantStatus.ACTIVE
+                AND price.mrp > price.sellingPrice
+                AND price.discountPercentage > 0
+                AND (
+                    price.effectiveFrom IS NULL
+                    OR price.effectiveFrom <= CURRENT_TIMESTAMP
+                )
+                AND (
+                    price.effectiveUntil IS NULL
+                    OR price.effectiveUntil >= CURRENT_TIMESTAMP
+                )
+          )
+        ORDER BY p.createdAt DESC
+        """)
+    List<ProductEntity> findHomepageDeals(
+            @Param("status") ProductStatus status,
+            Pageable pageable
+    );
+
+    // =========================================================
+    // EXISTING PRODUCT METHODS
+    // =========================================================
+
     Page<ProductEntity> findAllByCategoryIdAndStatus(
             Long categoryId,
             ProductStatus status,
             Pageable pageable
     );
-
-    // ============================
-    // Category Products - DTO Projection
-    // ============================
 
     @Query(
             value = """
@@ -89,20 +226,12 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
             Pageable pageable
     );
 
-    // ============================
-    // SubCategory Products
-    // ============================
-
     @EntityGraph(attributePaths = {"category", "subCategory"})
     Page<ProductEntity> findAllBySubCategoryIdAndStatus(
             Long subCategoryId,
             ProductStatus status,
             Pageable pageable
     );
-
-    // ============================
-    // Brand Products
-    // ============================
 
     @EntityGraph(attributePaths = {"category", "subCategory"})
     Page<ProductEntity> findAllByBrandIdAndStatus(
@@ -111,9 +240,9 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
             Pageable pageable
     );
 
-    // ============================
-    // Seller Products
-    // ============================
+    // =========================================================
+    // SELLER PRODUCTS
+    // =========================================================
 
     Optional<ProductEntity> findByIdAndSellerId(
             Long id,
@@ -131,14 +260,11 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
             Pageable pageable
     );
 
-    boolean existsByIdAndSellerId(
-            Long id,
-            Long sellerId
-    );
+    boolean existsByIdAndSellerId(Long id, Long sellerId);
 
-    // ============================
-    // Seller Dashboard
-    // ============================
+    // =========================================================
+    // SELLER DASHBOARD
+    // =========================================================
 
     long countBySellerId(Long sellerId);
 
@@ -147,9 +273,9 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
             ProductStatus status
     );
 
-    // ============================
-    // Product Search
-    // ============================
+    // =========================================================
+    // PRODUCT SEARCH
+    // =========================================================
 
     @EntityGraph(attributePaths = {"category", "subCategory"})
     @Query("""
