@@ -1,0 +1,28 @@
+name: SSM Failed Deployment Diagnostics
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::965825500661:role/HavlookGitHubActionsECRRole
+          aws-region: ap-south-2
+
+      - name: Retrieve failed SSM invocation output
+        run: |
+          aws ssm get-command-invocation \
+            --command-id d46b5442-0873-4ae1-8e1d-98ebfe9b9271 \
+            --instance-id i-0eb6d293ce7f13c45 \
+            --region ap-south-2 \
+            --query '{Status:Status,StatusDetails:StatusDetails,ResponseCode:ResponseCode,PluginName:PluginName,ExecutionStartDateTime:ExecutionStartDateTime,ExecutionEndDateTime:ExecutionEndDateTime,StandardOutputContent:StandardOutputContent,StandardErrorContent:StandardErrorContent}' \
+            --output json
