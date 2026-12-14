@@ -46,74 +46,114 @@ public class WishlistServiceImpl implements WishlistService {
     }
 
     @Override
-    public WishlistResponseDTO addToWishlist(Long userId, Long productId) {
+    public WishlistResponseDTO addToWishlist(
+            Long userId,
+            Long productId) {
+
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new WishlistUserNotFoundException(
-                        "User not found with id: " + userId));
+                .orElseThrow(() ->
+                        new WishlistUserNotFoundException(
+                                "User not found with id: " + userId
+                        )
+                );
 
         List<ProductVariantEntity> variants =
                 productVariantRepository.findByProductEntity_Id(productId);
 
         if (variants.isEmpty()) {
             throw new WishlistProductNotFoundException(
-                    "No product variant found for product id: " + productId);
+                    "No product variant found for product id: " + productId
+            );
         }
 
         ProductVariantEntity variant = variants.get(0);
 
-        if (wishlistRepository.existsByUser_IdAndProductVariant_Id(userId, variant.getId())) {
-            throw new WishlistAlreadyExistsException("Product is already in the wishlist");
+        if (wishlistRepository.existsByUser_IdAndProductVariant_Id(
+                userId,
+                variant.getId())) {
+
+            throw new WishlistAlreadyExistsException(
+                    "Product is already in the wishlist"
+            );
         }
 
-        Wishlist savedWishlist = wishlistRepository.save(new Wishlist(user, variant));
+        Wishlist wishlist = new Wishlist(user, variant);
+
+        Wishlist savedWishlist = wishlistRepository.save(wishlist);
+
         return mapToDTO(savedWishlist);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<WishlistResponseDTO> getUserWishlist(Long userId) {
+
         if (!userRepository.existsById(userId)) {
-            throw new WishlistUserNotFoundException("User not found with id: " + userId);
+            throw new WishlistUserNotFoundException(
+                    "User not found with id: " + userId
+            );
         }
 
-        return wishlistRepository.findByUser_IdOrderByCreatedAtDesc(userId)
+        return wishlistRepository
+                .findByUser_IdOrderByCreatedAtDesc(userId)
                 .stream()
                 .map(this::mapToDTO)
                 .toList();
     }
 
     @Override
-    public void removeFromWishlist(Long userId, Long productId) {
+    public void removeFromWishlist(
+            Long userId,
+            Long productId) {
+
         List<ProductVariantEntity> variants =
                 productVariantRepository.findByProductEntity_Id(productId);
 
         if (variants.isEmpty()) {
-            throw new WishlistProductNotFoundException("Product not found with id: " + productId);
+            throw new WishlistProductNotFoundException(
+                    "Product not found with id: " + productId
+            );
         }
 
         ProductVariantEntity variant = variants.get(0);
 
-        if (!wishlistRepository.existsByUser_IdAndProductVariant_Id(userId, variant.getId())) {
-            throw new WishlistNotFoundException("Product is not present in wishlist");
+        if (!wishlistRepository.existsByUser_IdAndProductVariant_Id(
+                userId,
+                variant.getId())) {
+
+            throw new WishlistNotFoundException(
+                    "Product is not present in wishlist"
+            );
         }
 
-        wishlistRepository.deleteByUser_IdAndProductVariant_Id(userId, variant.getId());
+        wishlistRepository.deleteByUser_IdAndProductVariant_Id(
+                userId,
+                variant.getId()
+        );
     }
 
     @Override
     public void clearWishlist(Long userId) {
+
         if (!userRepository.existsById(userId)) {
-            throw new WishlistUserNotFoundException("User not found with id: " + userId);
+            throw new WishlistUserNotFoundException(
+                    "User not found with id: " + userId
+            );
         }
 
         wishlistRepository.deleteByUser_Id(userId);
     }
 
     private WishlistResponseDTO mapToDTO(Wishlist wishlist) {
-        ProductVariantEntity variant = wishlist.getProductVariant();
-        ProductEntity product = variant.getProductEntity();
 
-        Double price = productVariantPriceRepository.findByProductVariantId(variant.getId())
+        ProductVariantEntity variant =
+                wishlist.getProductVariant();
+
+        ProductEntity product =
+                variant.getProductEntity();
+
+        Double price = productVariantPriceRepository
+                .findByProductVariantId(variant.getId())
                 .map(entity -> entity.getSellingPrice() == null
                         ? null
                         : entity.getSellingPrice().doubleValue())
@@ -140,6 +180,7 @@ public class WishlistServiceImpl implements WishlistService {
                 product.getDescription(),
                 price,
                 imageUrl,
-                wishlist.getCreatedAt());
+                wishlist.getCreatedAt()
+        );
     }
 }
