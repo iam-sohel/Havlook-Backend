@@ -6,6 +6,8 @@ public class WishlistResponseDTO {
 
     private Long wishlistId;
     private Long productId;
+    private Long variantId;
+    private String slug;
     private String productName;
     private String productDescription;
     private Double price;
@@ -15,9 +17,11 @@ public class WishlistResponseDTO {
     public WishlistResponseDTO() {
     }
 
-    public WishlistResponseDTO(Long wishlistId, Long productId, String productName, String productDescription, Double price, String imageUrl, LocalDateTime addedAt) {
+    public WishlistResponseDTO(Long wishlistId, Long productId, Long variantId, String slug, String productName, String productDescription, Double price, String imageUrl, LocalDateTime addedAt) {
         this.wishlistId = wishlistId;
         this.productId = productId;
+        this.variantId = variantId;
+        this.slug = slug;
         this.productName = productName;
         this.productDescription = productDescription;
         this.price = price;
@@ -40,6 +44,14 @@ public class WishlistResponseDTO {
     public void setProductId(Long productId) {
         this.productId = productId;
     }
+
+    public Long getVariantId() { return variantId; }
+
+    public void setVariantId(Long variantId) { this.variantId = variantId; }
+
+    public String getSlug() { return slug; }
+
+    public void setSlug(String slug) { this.slug = slug; }
 
     public String getProductName() {
         return productName;
