@@ -23,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -89,8 +90,8 @@ class WishlistServiceImplTest {
 
         assertEquals(93L, result.get(2).getVariantId());
         assertEquals("usb-hub", result.get(2).getSlug());
-        assertEquals(null, result.get(2).getPrice());
-        assertEquals(null, result.get(2).getImageUrl());
+        assertNull(result.get(2).getPrice());
+        assertNull(result.get(2).getImageUrl());
 
         verify(productVariantPriceRepository, times(1))
                 .findByProductVariantIdIn(anyCollection());
