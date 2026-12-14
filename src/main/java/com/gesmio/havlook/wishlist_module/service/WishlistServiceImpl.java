@@ -3,6 +3,7 @@ package com.gesmio.havlook.wishlist_module.service;
 import com.gesmio.havlook.product_module.productVariant.entity.ProductVariantEntity;
 import com.gesmio.havlook.product_module.productVariant.repository.ProductVariantRepository;
 import com.gesmio.havlook.product_module.product_base.entity.ProductEntity;
+import com.gesmio.havlook.product_module.productPrice.entity.ProductVariantPriceEntity;
 import com.gesmio.havlook.product_module.productPrice.repository.ProductVariantPriceRepository;
 import com.gesmio.havlook.product_module.productImage.entity.ProductImageEntity;
 import com.gesmio.havlook.product_module.productImage.repository.ProductImageRepository;
@@ -19,7 +20,13 @@ import com.gesmio.havlook.wishlist_module.repository.WishlistRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @Transactional
@@ -81,7 +88,7 @@ public class WishlistServiceImpl implements WishlistService {
 
         Wishlist savedWishlist = wishlistRepository.save(wishlist);
 
-        return mapToDTO(savedWishlist);
+        return mapToDTOs(List.of(savedWishlist)).get(0);
     }
 
     @Override
@@ -94,11 +101,10 @@ public class WishlistServiceImpl implements WishlistService {
             );
         }
 
-        return wishlistRepository
-                .findByUser_IdOrderByCreatedAtDesc(userId)
-                .stream()
-                .map(this::mapToDTO)
-                .toList();
+        List<Wishlist> wishlists =
+                wishlistRepository.findByUser_IdOrderByCreatedAtDesc(userId);
+
+        return mapToDTOs(wishlists);
     }
 
     @Override
@@ -144,43 +150,78 @@ public class WishlistServiceImpl implements WishlistService {
         wishlistRepository.deleteByUser_Id(userId);
     }
 
-    private WishlistResponseDTO mapToDTO(Wishlist wishlist) {
+    /**
+     * Maps wishlist entries using one batched price query and one batched image
+     * query, avoiding per-item metadata queries when a wishlist has many items.
+     */
+    private List<WishlistResponseDTO> mapToDTOs(List<Wishlist> wishlists) {
 
-        ProductVariantEntity variant =
-                wishlist.getProductVariant();
+        if (wishlists.isEmpty()) {
+            return List.of();
+        }
 
-        ProductEntity product =
-                variant.getProductEntity();
+        Set<Long> variantIds = new LinkedHashSet<>();
+        Set<Long> productIds = new LinkedHashSet<>();
 
-        Double price = productVariantPriceRepository
-                .findByProductVariantId(variant.getId())
-                .map(entity -> entity.getSellingPrice() == null
-                        ? null
-                        : entity.getSellingPrice().doubleValue())
-                .orElse(null);
+        for (Wishlist wishlist : wishlists) {
+            ProductVariantEntity variant = wishlist.getProductVariant();
+            variantIds.add(variant.getId());
+            productIds.add(variant.getProductEntity().getId());
+        }
 
-        List<ProductImageEntity> primaryImages =
-                productImageRepository.findByProductEntity_IdAndIsPrimaryTrue(product.getId());
-        String imageUrl = primaryImages.stream()
-                .findFirst()
-                .map(ProductImageEntity::getImageUrl)
-                .orElseGet(() -> productImageRepository
-                        .findByProductEntity_IdOrderByDisplayOrderAsc(product.getId())
-                        .stream()
-                        .findFirst()
-                        .map(ProductImageEntity::getImageUrl)
-                        .orElse(null));
+        Map<Long, Double> pricesByVariantId = new HashMap<>();
+        List<ProductVariantPriceEntity> prices =
+                productVariantPriceRepository.findByProductVariantIdIn(variantIds);
+        for (ProductVariantPriceEntity price : prices) {
+            if (price.getSellingPrice() != null) {
+                pricesByVariantId.putIfAbsent(
+                        price.getProductVariant().getId(),
+                        price.getSellingPrice().doubleValue()
+                );
+            }
+        }
 
-        return new WishlistResponseDTO(
-                wishlist.getId(),
-                product.getId(),
-                variant.getId(),
-                product.getSlug(),
-                product.getName(),
-                product.getDescription(),
-                price,
-                imageUrl,
-                wishlist.getCreatedAt()
-        );
+        Map<Long, List<ProductImageEntity>> imagesByProductId = new HashMap<>();
+        List<ProductImageEntity> images =
+                productImageRepository.findByProductEntity_IdInOrderByDisplayOrderAsc(
+                        List.copyOf(productIds)
+                );
+        for (ProductImageEntity image : images) {
+            Long productId = image.getProductEntity().getId();
+            imagesByProductId
+                    .computeIfAbsent(productId, ignored -> new ArrayList<>())
+                    .add(image);
+        }
+
+        List<WishlistResponseDTO> result = new ArrayList<>(wishlists.size());
+        for (Wishlist wishlist : wishlists) {
+            ProductVariantEntity variant = wishlist.getProductVariant();
+            ProductEntity product = variant.getProductEntity();
+            List<ProductImageEntity> productImages =
+                    imagesByProductId.getOrDefault(product.getId(), List.of());
+
+            String imageUrl = productImages.stream()
+                    .filter(image -> Boolean.TRUE.equals(image.getIsPrimary()))
+                    .findFirst()
+                    .map(ProductImageEntity::getImageUrl)
+                    .orElseGet(() -> productImages.stream()
+                            .findFirst()
+                            .map(ProductImageEntity::getImageUrl)
+                            .orElse(null));
+
+            result.add(new WishlistResponseDTO(
+                    wishlist.getId(),
+                    product.getId(),
+                    variant.getId(),
+                    product.getSlug(),
+                    product.getName(),
+                    product.getDescription(),
+                    pricesByVariantId.get(variant.getId()),
+                    imageUrl,
+                    wishlist.getCreatedAt()
+            ));
+        }
+
+        return result;
     }
 }
