@@ -75,7 +75,7 @@ class WishlistServiceImplTest {
         assertEquals(91L, dto.getVariantId());
         assertEquals("wireless-mouse", dto.getSlug());
         assertEquals("Wireless Mouse", dto.getProductName());
-        assertEquals(799.0, dto.getPrice());
+        assertEquals(799.0, dto.getPrice(), 0.001);
         assertEquals("https://cdn.example.test/mouse.webp", dto.getImageUrl());
         assertEquals(addedAt, dto.getAddedAt());
     }
