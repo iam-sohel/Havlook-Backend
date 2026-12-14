@@ -17,9 +17,7 @@ public class WishlistResponseDTO {
     public WishlistResponseDTO() {
     }
 
-    public WishlistResponseDTO(Long wishlistId, Long productId, Long variantId, String slug,
-            String productName, String productDescription, Double price, String imageUrl,
-            LocalDateTime addedAt) {
+    public WishlistResponseDTO(Long wishlistId, Long productId, Long variantId, String slug, String productName, String productDescription, Double price, String imageUrl, LocalDateTime addedAt) {
         this.wishlistId = wishlistId;
         this.productId = productId;
         this.variantId = variantId;
@@ -31,30 +29,67 @@ public class WishlistResponseDTO {
         this.addedAt = addedAt;
     }
 
-    public Long getWishlistId() { return wishlistId; }
-    public void setWishlistId(Long wishlistId) { this.wishlistId = wishlistId; }
+    public Long getWishlistId() {
+        return wishlistId;
+    }
 
-    public Long getProductId() { return productId; }
-    public void setProductId(Long productId) { this.productId = productId; }
+    public void setWishlistId(Long wishlistId) {
+        this.wishlistId = wishlistId;
+    }
+
+    public Long getProductId() {
+        return productId;
+    }
+
+    public void setProductId(Long productId) {
+        this.productId = productId;
+    }
 
     public Long getVariantId() { return variantId; }
+
     public void setVariantId(Long variantId) { this.variantId = variantId; }
 
     public String getSlug() { return slug; }
+
     public void setSlug(String slug) { this.slug = slug; }
 
-    public String getProductName() { return productName; }
-    public void setProductName(String productName) { this.productName = productName; }
+    public String getProductName() {
+        return productName;
+    }
 
-    public String getProductDescription() { return productDescription; }
-    public void setProductDescription(String productDescription) { this.productDescription = productDescription; }
+    public void setProductName(String productName) {
+        this.productName = productName;
+    }
 
-    public Double getPrice() { return price; }
-    public void setPrice(Double price) { this.price = price; }
+    public String getProductDescription() {
+        return productDescription;
+    }
 
-    public String getImageUrl() { return imageUrl; }
-    public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
+    public void setProductDescription(String productDescription) {
+        this.productDescription = productDescription;
+    }
 
-    public LocalDateTime getAddedAt() { return addedAt; }
-    public void setAddedAt(LocalDateTime addedAt) { this.addedAt = addedAt; }
+    public Double getPrice() {
+        return price;
+    }
+
+    public void setPrice(Double price) {
+        this.price = price;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
+    }
+
+    public LocalDateTime getAddedAt() {
+        return addedAt;
+    }
+
+    public void setAddedAt(LocalDateTime addedAt) {
+        this.addedAt = addedAt;
+    }
 }
