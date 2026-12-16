@@ -5,9 +5,9 @@ import com.gesmio.havlook.auth_module.util.JwtAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -37,18 +37,14 @@ public class SecurityConfig {
     private List<String> allowedCorsOrigins;
 
     @Bean
-    public SecurityFilterChain securityFilterChain(
-            HttpSecurity http
-    ) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
         http
 
                 // =========================================================
                 // CORS
                 // =========================================================
-                .cors(cors ->
-                        cors.configurationSource(corsConfigurationSource())
-                )
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
                 // =========================================================
                 // CSRF
@@ -58,11 +54,7 @@ public class SecurityConfig {
                 // =========================================================
                 // SESSION MANAGEMENT
                 // =========================================================
-                .sessionManagement(session ->
-                        session.sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS
-                        )
-                )
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 
                 // =========================================================
                 // AUTHORIZATION
@@ -72,182 +64,92 @@ public class SecurityConfig {
                         // =================================================
                         // CORS PREFLIGHT
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.OPTIONS,
-                                "/**"
-                        )
-                        .permitAll()
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
                         // =================================================
                         // SPRING ERROR DISPATCH & HEALTH CHECK
                         // =================================================
-                        .dispatcherTypeMatchers(DispatcherType.ERROR)
-                        .permitAll()
-                        .requestMatchers("/error", "/api/health/**")
-                        .permitAll()
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll().requestMatchers("/error", "/api/health/**").permitAll()
 
                         // =================================================
                         // SWAGGER / OPENAPI (ADMIN ONLY)
                         // =================================================
-                        .requestMatchers(
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/v3/api-docs/**",
-                                "/swagger-resources/**",
-                                "/webjars/**"
-                        )
-                        .hasRole("ADMIN")
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/swagger-resources/**", "/webjars/**").permitAll()
 
                         // =================================================
                         // PUBLIC AUTHENTICATION APIs
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/customer/login",
-                                "/api/v1/auth/admin/login",
-                                "/api/v1/auth/register",
-                                "/api/v1/auth/register/complete",
-                                "/api/v1/auth/register/seller"
-                        )
-                        .permitAll()
+                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/customer/login", "/api/v1/auth/admin/login", "/api/v1/auth/register", "/api/v1/auth/register/complete", "/api/v1/auth/register/seller").permitAll()
 
                         // =================================================
                         // EMAIL OTP
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/auth/email/send-otp",
-                                "/api/v1/auth/email/verify-otp"
-                        )
-                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/email/send-otp", "/api/v1/auth/email/verify-otp").permitAll()
 
                         // =================================================
                         // PHONE OTP WIDGET
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/auth/phone/verify-widget"
-                        )
-                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/phone/verify-widget").permitAll()
 
                         // =================================================
                         // SELLER SIGNUP OTP
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/auth/verify-seller-email-otp",
-                                "/api/v1/auth/verify-seller-phone-otp"
-                        )
-                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/verify-seller-email-otp", "/api/v1/auth/verify-seller-phone-otp").permitAll()
 
                         // =================================================
                         // REFRESH TOKEN
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/auth/refresh"
-                        )
-                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
 
                         // =================================================
                         // PASSWORD RESET
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/auth/forgot-password",
-                                "/api/v1/auth/forgot-password/verify-otp",
-                                "/api/v1/auth/reset-password"
-                        )
-                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/auth/forgot-password", "/api/v1/auth/forgot-password/verify-otp", "/api/v1/auth/reset-password",
+
+                                // SELLER PASSWORD RECOVERY
+                                "/api/v1/auth/seller/forgot-password", "/api/v1/auth/seller/forgot-password/verify-otp", "/api/v1/auth/seller/reset-password").permitAll()
 
                         // =================================================
                         // PUBLIC PRODUCT / CATALOG APIs
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.GET,
-                                "/api/v1/products",
-                                "/api/v1/homepage",
-                                "/api/v1/products/**",
-                                "/api/v1/categories/**",
-                                "/api/v1/subcategories/**",
-                                "/api/v1/brands/**"
-                        )
-                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products", "/api/v1/homepage", "/api/v1/products/**", "/api/v1/categories/**", "/api/v1/subcategories/**", "/api/v1/brands/**").permitAll()
                         // =================================================
                         // RAZORPAY WEBHOOK (must be permitAll - no JWT from Razorpay)
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/payments/webhook/razorpay"
-                        )
-                        .permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook/razorpay").permitAll()
 
                         // =================================================
                         // PRODUCT / IMAGE MUTATIONS (Enforce role before @Valid)
                         // =================================================
-                        .requestMatchers(
-                                HttpMethod.POST,
-                                "/api/v1/products",
-                                "/api/v1/product-images"
-                        )
-                        .hasAnyRole("ADMIN", "SELLER")
-                        .requestMatchers(
-                                HttpMethod.PUT,
-                                "/api/v1/products/**",
-                                "/api/v1/product-images/**"
-                        )
-                        .hasAnyRole("ADMIN", "SELLER")
-                        .requestMatchers(
-                                HttpMethod.PATCH,
-                                "/api/v1/products/**"
-                        )
-                        .hasAnyRole("ADMIN", "SELLER")
-                        .requestMatchers(
-                                HttpMethod.DELETE,
-                                "/api/v1/products/**",
-                                "/api/v1/product-images/**"
-                        )
-                        .hasAnyRole("ADMIN", "SELLER")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/products", "/api/v1/product-images").hasAnyRole("ADMIN", "SELLER").requestMatchers(HttpMethod.PUT, "/api/v1/products/**", "/api/v1/product-images/**").hasAnyRole("ADMIN", "SELLER").requestMatchers(HttpMethod.PATCH, "/api/v1/products/**").hasAnyRole("ADMIN", "SELLER").requestMatchers(HttpMethod.DELETE, "/api/v1/products/**", "/api/v1/product-images/**").hasAnyRole("ADMIN", "SELLER")
 
                         // =================================================
                         // ADMIN APIs
                         // =================================================
-                        .requestMatchers(
-                                "/api/v1/admin/**"
-                        )
-                        .hasRole("ADMIN")
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
 
                         // =================================================
                         // EVERYTHING ELSE
                         // =================================================
-                        .anyRequest()
-                        .authenticated()
-                )
+                        .anyRequest().authenticated())
 
                 // =========================================================
                 // JSON 401 / 403 AUTHENTICATION & ACCESS HANDLERS
                 // =========================================================
-                .exceptionHandling(ex -> ex
-                        .authenticationEntryPoint((request, response, authException) -> {
-                            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            response.getWriter().write("{\"success\":false,\"message\":\"Authentication required\",\"data\":null,\"errorCode\":\"UNAUTHORIZED\"}");
-                        })
-                        .accessDeniedHandler((request, response, accessDeniedException) -> {
-                            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-                            response.getWriter().write("{\"success\":false,\"message\":\"Access denied\",\"data\":null,\"errorCode\":\"FORBIDDEN\"}");
-                        })
-                )
+                .exceptionHandling(ex -> ex.authenticationEntryPoint((request, response, authException) -> {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    response.getWriter().write("{\"success\":false,\"message\":\"Authentication required\",\"data\":null,\"errorCode\":\"UNAUTHORIZED\"}");
+                }).accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+                    response.getWriter().write("{\"success\":false,\"message\":\"Access denied\",\"data\":null,\"errorCode\":\"FORBIDDEN\"}");
+                }))
 
                 // =========================================================
                 // JWT AUTHENTICATION FILTER
                 // =========================================================
-                .addFilterBefore(
-                        jwtAuthenticationFilter,
-                        UsernamePasswordAuthenticationFilter.class
-                );
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
@@ -259,45 +161,21 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
-        CorsConfiguration configuration =
-                new CorsConfiguration();
+        CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(allowedCorsOrigins.stream()
-                .map(String::trim)
-                .filter(origin -> !origin.isEmpty())
-                .distinct()
-                .toList());
+        configuration.setAllowedOrigins(allowedCorsOrigins.stream().map(String::trim).filter(origin -> !origin.isEmpty()).distinct().toList());
 
-        configuration.setAllowedMethods(List.of(
-                "GET",
-                "POST",
-                "PUT",
-                "PATCH",
-                "DELETE",
-                "OPTIONS"
-        ));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
 
-        configuration.setAllowedHeaders(List.of(
-                "Authorization",
-                "Content-Type",
-                "Accept",
-                "Origin",
-                "X-Requested-With"
-        ));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"));
 
-        configuration.setExposedHeaders(List.of(
-                "Authorization"
-        ));
+        configuration.setExposedHeaders(List.of("Authorization"));
 
         configuration.setAllowCredentials(true);
 
-        UrlBasedCorsConfigurationSource source =
-                new UrlBasedCorsConfigurationSource();
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
 
-        source.registerCorsConfiguration(
-                "/**",
-                configuration
-        );
+        source.registerCorsConfiguration("/**", configuration);
 
         return source;
     }

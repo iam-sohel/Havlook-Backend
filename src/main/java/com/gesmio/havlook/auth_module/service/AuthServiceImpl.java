@@ -1999,4 +1999,136 @@ public class AuthServiceImpl implements AuthService {
                 .trim()
                 .toUpperCase();
     }
+
+    // =========================================================
+    // SELLER PASSWORD RECOVERY
+    // =========================================================
+
+    @Override
+    @Transactional
+    public void forgotSellerPassword(ForgotPasswordRequest request) {
+
+        if (request == null) {
+            throw new InvalidAuthRequestException(
+                    "Forgot password request is required"
+            );
+        }
+
+        User user = findRecoveryUser(
+                request.getEmail(),
+                request.getPhone()
+        );
+
+        // Do not reveal whether an account exists or its role.
+        if (user == null || !isSellerUser(user)) {
+            return;
+        }
+
+        forgotPassword(request);
+    }
+
+    @Override
+    @Transactional
+    public String verifySellerResetOtp(
+            VerifyResetOtpRequest request) {
+
+        if (request == null) {
+            throw new InvalidAuthRequestException(
+                    "Reset OTP request is required"
+            );
+        }
+
+        User user = findRecoveryUser(
+                request.getEmail(),
+                request.getPhone()
+        );
+
+        if (user == null || !isSellerUser(user)) {
+            throw new OtpVerificationException(
+                    "Invalid or expired OTP"
+            );
+        }
+
+        return verifyResetOtp(request);
+    }
+
+    @Override
+    @Transactional
+    public void resetSellerPassword(
+            ResetPasswordRequest request) {
+
+        if (request == null ||
+                request.getResetToken() == null ||
+                request.getResetToken().isBlank()) {
+
+            throw new TokenException(
+                    "Reset token is required"
+            );
+        }
+
+        String tokenHash = hashValue(
+                request.getResetToken().trim()
+        );
+
+        PasswordResetOtp resetOtp =
+                passwordResetOtpRepository
+                        .findByResetTokenHash(tokenHash)
+                        .orElseThrow(() ->
+                                new TokenException(
+                                        "Invalid reset token"
+                                )
+                        );
+
+        User user = findRecoveryUser(
+                resetOtp.getEmail(),
+                resetOtp.getPhone()
+        );
+
+        if (user == null || !isSellerUser(user)) {
+            throw new TokenException(
+                    "Invalid reset token"
+            );
+        }
+
+        resetPassword(request);
+    }
+
+    // =========================================================
+    // SELLER RECOVERY HELPERS
+    // =========================================================
+
+    private User findRecoveryUser(
+            String email,
+            String phone) {
+
+        boolean hasEmail =
+                email != null && !email.isBlank();
+
+        boolean hasPhone =
+                phone != null && !phone.isBlank();
+
+        if (hasEmail == hasPhone) {
+            return null;
+        }
+
+        if (hasEmail) {
+            return userRepository.findByEmailIgnoreCase(
+                    normalizeEmail(email)
+            ).orElse(null);
+        }
+
+        return userRepository.findByPhone(
+                normalizePhone(phone)
+        ).orElse(null);
+    }
+
+    private boolean isSellerUser(User user) {
+
+        return user.getRole() != null
+                && user.getRole().getName() != null
+                && SELLER_ROLE.equalsIgnoreCase(
+                user.getRole().getName()
+        );
+    }
+
 }

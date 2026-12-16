@@ -14,7 +14,7 @@ import com.gesmio.havlook.seller_module.sellerVerification.repository.SellerVeri
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
+import java.util.Locale;
 import java.time.LocalDateTime;
 
 @Service
@@ -532,7 +532,36 @@ public class SellerVerificationService {
         // -----------------------------------------------------
         // FINAL SELLER APPROVAL
         // -----------------------------------------------------
+        // -----------------------------------------------------
+// GST INFORMATION SYNCHRONIZATION
+// -----------------------------------------------------
 
+        String kycGstNumber = kyc.getGstNumber();
+
+        if (kycGstNumber != null && !kycGstNumber.isBlank()) {
+
+            kycGstNumber = kycGstNumber
+                    .trim()
+                    .toUpperCase(Locale.ROOT);
+
+            boolean gstExists =
+                    sellerRepository.existsByGstNumberIgnoreCase(
+                            kycGstNumber
+                    );
+
+            boolean sameSellerGst =
+                    seller.getGstNumber() != null
+                            && seller.getGstNumber()
+                            .equalsIgnoreCase(kycGstNumber);
+
+            if (gstExists && !sameSellerGst) {
+                throw new SellerVerificationStateException(
+                        "GST number is already registered with another seller"
+                );
+            }
+
+            seller.setGstNumber(kycGstNumber);
+        }
         seller.setVerified(true);
 
         /*

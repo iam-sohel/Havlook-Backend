@@ -418,4 +418,68 @@ public class AuthController {
                 )
         );
     }
+
+    // ============================================================
+    // SELLER FORGOT PASSWORD
+    // ============================================================
+
+    @PostMapping("/seller/forgot-password")
+    public ResponseEntity<CommonResponseDto<Void>>
+    forgotSellerPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+
+        authService.forgotSellerPassword(request);
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "If the seller account exists, a password reset OTP has been sent",
+                        null
+                )
+        );
+    }
+
+
+    // ============================================================
+    // SELLER VERIFY RESET OTP
+    // ============================================================
+
+    @PostMapping("/seller/forgot-password/verify-otp")
+    public ResponseEntity<CommonResponseDto<Map<String, String>>>
+    verifySellerResetOtp(
+            @Valid @RequestBody VerifyResetOtpRequest request) {
+
+        String resetToken =
+                authService.verifySellerResetOtp(request);
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "Seller OTP verified successfully",
+                        Map.of("resetToken", resetToken)
+                )
+        );
+    }
+
+
+    // ============================================================
+    // SELLER RESET PASSWORD
+    // ============================================================
+
+    @PostMapping("/seller/reset-password")
+    public ResponseEntity<CommonResponseDto<Void>>
+    resetSellerPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+
+        authService.resetSellerPassword(request);
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "Seller password reset successfully",
+                        null
+                )
+        );
+    }
+
 }

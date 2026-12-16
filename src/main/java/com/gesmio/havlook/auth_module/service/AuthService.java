@@ -95,4 +95,12 @@ public interface AuthService {
     // =========================================================
 
     void resetPassword(ResetPasswordRequest request);
+
+    // SELLER PASSWORD RECOVERY
+
+    void forgotSellerPassword(ForgotPasswordRequest request);
+
+    String verifySellerResetOtp(VerifyResetOtpRequest request);
+
+    void resetSellerPassword(ResetPasswordRequest request);
 }

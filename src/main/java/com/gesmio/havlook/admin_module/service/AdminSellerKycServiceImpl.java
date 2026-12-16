@@ -1,3 +1,4 @@
+
 package com.gesmio.havlook.admin_module.service;
 
 import com.gesmio.havlook.admin_module.exceptions.AdminSellerKycNotFoundException;
@@ -7,8 +8,12 @@ import com.gesmio.havlook.seller_module.sellerKyc.dto.SellerKycResponse;
 import com.gesmio.havlook.seller_module.sellerKyc.entity.KycStatus;
 import com.gesmio.havlook.seller_module.sellerKyc.entity.SellerKyc;
 import com.gesmio.havlook.seller_module.sellerKyc.repository.SellerKycRepository;
-
+import com.gesmio.havlook.seller_module.sellerVerification.service.SellerVerificationService;
+import com.gesmio.havlook.seller_module.seller.entity.Seller;
+import com.gesmio.havlook.seller_module.seller.repository.SellerRepository;
 import lombok.RequiredArgsConstructor;
+
+import java.util.Locale;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -24,6 +29,8 @@ public class AdminSellerKycServiceImpl
         implements AdminSellerKycService {
 
     private final SellerKycRepository sellerKycRepository;
+    private final SellerRepository sellerRepository;
+    private final SellerVerificationService sellerVerificationService;
 
     // =========================================================
     // GET ALL KYC
@@ -91,50 +98,67 @@ public class AdminSellerKycServiceImpl
     // =========================================================
 
     @Override
-    public void approveKyc(
-            Long sellerId,
-            Long adminUserId
-    ) {
+    public void approveKyc(Long sellerId, Long adminUserId) {
 
-        validateIds(
-                sellerId,
-                adminUserId
-        );
+        validateIds(sellerId, adminUserId);
 
-        SellerKyc sellerKyc =
-                getSellerKyc(sellerId);
+        SellerKyc sellerKyc = getSellerKyc(sellerId);
 
-        if (sellerKyc.getStatus() ==
-                KycStatus.VERIFIED) {
-
+        if (sellerKyc.getStatus() == KycStatus.VERIFIED) {
             return;
         }
 
-        if (sellerKyc.getStatus() !=
-                KycStatus.PENDING) {
-
+        if (sellerKyc.getStatus() != KycStatus.PENDING) {
             throw new AdminSellerKycStateException(
                     "Only pending KYC can be approved"
             );
         }
 
-        sellerKyc.setStatus(
-                KycStatus.VERIFIED
-        );
+        Seller seller = sellerRepository.findById(sellerId)
+                .orElseThrow(() ->
+                        new AdminSellerKycNotFoundException(
+                                "Seller not found for ID: " + sellerId
+                        )
+                );
 
+        // GST INFORMATION SYNCHRONIZATION
+        String kycGstNumber = sellerKyc.getGstNumber();
+
+        if (kycGstNumber != null && !kycGstNumber.isBlank()) {
+
+            kycGstNumber = kycGstNumber
+                    .trim()
+                    .toUpperCase(Locale.ROOT);
+
+            boolean gstExists =
+                    sellerRepository.existsByGstNumberIgnoreCase(
+                            kycGstNumber
+                    );
+
+            boolean sameSellerGst =
+                    seller.getGstNumber() != null
+                            && seller.getGstNumber()
+                            .equalsIgnoreCase(kycGstNumber);
+
+            if (gstExists && !sameSellerGst) {
+                throw new AdminSellerKycStateException(
+                        "GST number is already registered with another seller"
+                );
+            }
+
+            seller.setGstNumber(kycGstNumber);
+        }
+
+        // Admin final approval
+        seller.setVerified(true);
+
+        sellerKyc.setStatus(KycStatus.VERIFIED);
         sellerKyc.setRejectionReason(null);
+        sellerKyc.setReviewedAt(LocalDateTime.now());
+        sellerKyc.setReviewedBy(adminUserId);
 
-        sellerKyc.setReviewedAt(
-                LocalDateTime.now()
-        );
-
-        sellerKyc.setReviewedBy(
-                adminUserId
-        );
-
-        sellerKycRepository.save(
-                sellerKyc
-        );
+        sellerRepository.save(seller);
+        sellerKycRepository.save(sellerKyc);
     }
 
     // =========================================================
@@ -369,4 +393,5 @@ public class AdminSellerKycServiceImpl
         return "XXXX-XXXX-"
                 + digits.substring(8);
     }
+
 }

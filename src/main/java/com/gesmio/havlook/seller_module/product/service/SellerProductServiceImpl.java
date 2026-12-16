@@ -56,6 +56,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.io.IOException;
 import java.net.URI;
@@ -1165,4 +1167,293 @@ public class SellerProductServiceImpl implements SellerProductService {
             return null;
         }
     }
+
+
+    // =========================================================
+    // SELLER PRODUCT LIST
+    // =========================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<SellerProductResponse> getSellerProducts(
+            Long userId,
+            Pageable pageable
+    ) {
+        validateUserId(userId);
+
+        if (pageable == null) {
+            throw new SellerProductValidationException(
+                    "Pagination details are required"
+            );
+        }
+
+        Seller seller = getSellerByUserId(userId);
+
+        return productRepository
+                .findAllBySellerId(seller.getId(), pageable)
+                .map(this::mapToResponse);
+    }
+
+    // =========================================================
+    // SELLER PRODUCT SEARCH
+    // =========================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<SellerProductResponse> searchSellerProducts(
+            Long userId,
+            String keyword,
+            Pageable pageable
+    ) {
+        validateUserId(userId);
+
+        if (pageable == null) {
+            throw new SellerProductValidationException(
+                    "Pagination details are required"
+            );
+        }
+
+        Seller seller = getSellerByUserId(userId);
+
+        String searchKeyword = keyword == null
+                ? null
+                : keyword.trim();
+
+        return productRepository
+                .searchSellerProducts(
+                        seller.getId(),
+                        searchKeyword,
+                        pageable
+                )
+                .map(this::mapToResponse);
+    }
+
+    // =========================================================
+    // SELLER PRODUCT DETAILS
+    // =========================================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public SellerProductResponse getSellerProductById(
+            Long userId,
+            Long productId
+    ) {
+        validateUserId(userId);
+
+        if (productId == null || productId <= 0) {
+            throw new SellerProductValidationException(
+                    "Invalid product ID"
+            );
+        }
+
+        Seller seller = getSellerByUserId(userId);
+
+        ProductEntity product = productRepository
+                .findByIdAndSellerId(
+                        productId,
+                        seller.getId()
+                )
+                .orElseThrow(() ->
+                        new SellerProductValidationException(
+                                "Product not found"
+                        )
+                );
+
+        return mapToResponse(product);
+    }
+
+    // =========================================================
+    // UPDATE SELLER PRODUCT
+    // =========================================================
+
+    @Override
+    public SellerProductResponse updateProduct(
+            Long userId,
+            Long productId,
+            SellerProductCreateRequest request,
+            MultipartFile[] images
+    ) {
+        validateUserId(userId);
+
+        if (productId == null || productId <= 0) {
+            throw new SellerProductValidationException(
+                    "Invalid product ID"
+            );
+        }
+
+        if (request == null) {
+            throw new SellerProductValidationException(
+                    "Product data is required"
+            );
+        }
+
+        Seller seller = getSellerByUserId(userId);
+
+        ProductEntity product = productRepository
+                .findByIdAndSellerId(
+                        productId,
+                        seller.getId()
+                )
+                .orElseThrow(() ->
+                        new SellerProductValidationException(
+                                "Product not found"
+                        )
+                );
+
+        Category category = categoryRepository
+                .findByIdAndStatus(
+                        request.getCategoryId(),
+                        CategoryStatus.ACTIVE
+                )
+                .orElseThrow(() ->
+                        new SellerProductValidationException(
+                                "Active category not found"
+                        )
+                );
+
+        SubCategory subCategory = subCategoryRepository
+                .findByIdAndStatus(
+                        request.getSubCategoryId(),
+                        SubCategoryStatus.ACTIVE
+                )
+                .orElseThrow(() ->
+                        new SellerProductValidationException(
+                                "Active subcategory not found"
+                        )
+                );
+
+        if (subCategory.getCategory() == null ||
+                !subCategory.getCategory()
+                        .getId()
+                        .equals(category.getId())) {
+            throw new SellerProductValidationException(
+                    "Subcategory does not belong to selected category"
+            );
+        }
+
+        Brand brand = null;
+
+        if (request.getBrandId() != null &&
+                request.getBrandId() > 0) {
+
+            brand = brandRepository
+                    .findByIdAndStatus(
+                            request.getBrandId(),
+                            BrandStatus.ACTIVE
+                    )
+                    .orElseThrow(() ->
+                            new SellerProductValidationException(
+                                    "Active brand not found"
+                            )
+                    );
+        }
+
+        String slug = normalizeRequired(
+                request.getSlug(),
+                "Product slug"
+        );
+
+        if (productRepository.existsBySlugIgnoreCaseAndIdNot(
+                slug,
+                productId
+        )) {
+            throw new SellerProductAlreadyExistsException(
+                    "Product slug already exists: " + slug
+            );
+        }
+
+        product.setCategory(category);
+        product.setSubCategory(subCategory);
+        product.setBrand(brand);
+        product.setName(
+                normalizeRequired(
+                        request.getName(),
+                        "Product name"
+                )
+        );
+        product.setSlug(slug);
+        product.setDescription(request.getDescription());
+
+        productRepository.save(product);
+
+        return mapToResponse(product);
+    }
+
+    // =========================================================
+    // ACTIVATE / DEACTIVATE SELLER PRODUCT
+    // =========================================================
+
+    @Override
+    public SellerProductResponse updateProductStatus(
+            Long userId,
+            Long productId,
+            boolean active
+    ) {
+        validateUserId(userId);
+
+        if (productId == null || productId <= 0) {
+            throw new SellerProductValidationException(
+                    "Invalid product ID"
+            );
+        }
+
+        Seller seller = getSellerByUserId(userId);
+
+        ProductEntity product = productRepository
+                .findByIdAndSellerId(
+                        productId,
+                        seller.getId()
+                )
+                .orElseThrow(() ->
+                        new SellerProductValidationException(
+                                "Product not found"
+                        )
+                );
+
+        product.setStatus(
+                active
+                        ? ProductStatus.ACTIVE
+                        : ProductStatus.INACTIVE
+        );
+
+        productRepository.save(product);
+
+        return mapToResponse(product);
+    }
+
+    // =========================================================
+    // SAFE PRODUCT DEACTIVATION
+    // =========================================================
+
+    @Override
+    public void deleteProduct(
+            Long userId,
+            Long productId
+    ) {
+        validateUserId(userId);
+
+        if (productId == null || productId <= 0) {
+            throw new SellerProductValidationException(
+                    "Invalid product ID"
+            );
+        }
+
+        Seller seller = getSellerByUserId(userId);
+
+        ProductEntity product = productRepository
+                .findByIdAndSellerId(
+                        productId,
+                        seller.getId()
+                )
+                .orElseThrow(() ->
+                        new SellerProductValidationException(
+                                "Product not found"
+                        )
+                );
+
+        product.setStatus(ProductStatus.INACTIVE);
+
+        productRepository.save(product);
+    }
+
 }

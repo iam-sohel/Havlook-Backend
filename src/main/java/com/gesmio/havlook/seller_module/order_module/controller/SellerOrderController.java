@@ -1,3 +1,4 @@
+
 package com.gesmio.havlook.seller_module.order_module.controller;
 
 import com.gesmio.havlook.auth_module.security.CustomUserDetails;
@@ -8,19 +9,15 @@ import com.gesmio.havlook.seller_module.auth.SellerAuthorizationService;
 import com.gesmio.havlook.seller_module.order_module.service.SellerOrderService;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
-
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
-
 import org.springframework.http.ResponseEntity;
-
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
-
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -33,30 +30,21 @@ public class SellerOrderController {
     private final SellerOrderService sellerOrderService;
     private final SellerAuthorizationService sellerAuthorizationService;
 
-    // =========================================================
-    // SELLER - GET MY ORDERS
-    // =========================================================
-
+    // GET MY ORDERS WITH OPTIONAL SEARCH
     @GetMapping
-    public ResponseEntity<
-            CommonResponseDto<Page<OrderResponseDTO>>
-            > getMyOrders(
+    public ResponseEntity<CommonResponseDto<Page<OrderResponseDTO>>> getMyOrders(
             Authentication authentication,
+            @RequestParam(required = false) String search,
             @PageableDefault(
                     size = 20,
                     sort = "createdAt",
                     direction = Sort.Direction.DESC
-            )
-            Pageable pageable) {
+            ) Pageable pageable) {
 
-        Long sellerId =
-                getAuthenticatedSellerId(authentication);
+        Long sellerId = getAuthenticatedSellerId(authentication);
 
         Page<OrderResponseDTO> response =
-                sellerOrderService.getMyOrders(
-                        sellerId,
-                        pageable
-                );
+                sellerOrderService.searchMyOrders(sellerId, search, pageable);
 
         return ResponseEntity.ok(
                 new CommonResponseDto<>(
@@ -67,25 +55,16 @@ public class SellerOrderController {
         );
     }
 
-    // =========================================================
-    // SELLER - GET ORDER BY ID
-    // =========================================================
-
+    // GET ORDER BY ID
     @GetMapping("/{orderId}")
-    public ResponseEntity<
-            CommonResponseDto<OrderResponseDTO>
-            > getMyOrderById(
+    public ResponseEntity<CommonResponseDto<OrderResponseDTO>> getMyOrderById(
             Authentication authentication,
             @PathVariable Long orderId) {
 
-        Long sellerId =
-                getAuthenticatedSellerId(authentication);
+        Long sellerId = getAuthenticatedSellerId(authentication);
 
         OrderResponseDTO response =
-                sellerOrderService.getMyOrderById(
-                        sellerId,
-                        orderId
-                );
+                sellerOrderService.getMyOrderById(sellerId, orderId);
 
         return ResponseEntity.ok(
                 new CommonResponseDto<>(
@@ -96,25 +75,18 @@ public class SellerOrderController {
         );
     }
 
-    // =========================================================
-    // SELLER - GET ORDERS BY STATUS
-    // =========================================================
-
+    // GET ORDERS BY STATUS
     @GetMapping("/status/{status}")
-    public ResponseEntity<
-            CommonResponseDto<Page<OrderResponseDTO>>
-            > getMyOrdersByStatus(
+    public ResponseEntity<CommonResponseDto<Page<OrderResponseDTO>>> getMyOrdersByStatus(
             Authentication authentication,
             @PathVariable OrderStatus status,
             @PageableDefault(
                     size = 20,
                     sort = "createdAt",
                     direction = Sort.Direction.DESC
-            )
-            Pageable pageable) {
+            ) Pageable pageable) {
 
-        Long sellerId =
-                getAuthenticatedSellerId(authentication);
+        Long sellerId = getAuthenticatedSellerId(authentication);
 
         Page<OrderResponseDTO> response =
                 sellerOrderService.getMyOrdersByStatus(
@@ -132,36 +104,26 @@ public class SellerOrderController {
         );
     }
 
-    // =========================================================
-    // AUTHENTICATED SELLER
-    // =========================================================
+    // GET AUTHENTICATED SELLER ID
+    private Long getAuthenticatedSellerId(Authentication authentication) {
 
-    private Long getAuthenticatedSellerId(
-            Authentication authentication) {
-
-        if (authentication == null ||
-                !authentication.isAuthenticated()) {
-
+        if (authentication == null || !authentication.isAuthenticated()) {
             throw new IllegalStateException(
                     "Authenticated seller is required"
             );
         }
 
-        Object principal =
-                authentication.getPrincipal();
+        Object principal = authentication.getPrincipal();
 
         if (!(principal instanceof CustomUserDetails userDetails)) {
-
             throw new IllegalStateException(
                     "Authenticated user details not found"
             );
         }
 
-        Long userId =
-                userDetails.getUserId();
+        Long userId = userDetails.getUserId();
 
         if (userId == null || userId <= 0) {
-
             throw new IllegalStateException(
                     "Authenticated user ID is required"
             );

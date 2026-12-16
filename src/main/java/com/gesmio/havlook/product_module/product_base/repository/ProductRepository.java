@@ -293,4 +293,28 @@ public interface ProductRepository extends JpaRepository<ProductEntity, Long> {
             @Param("status") ProductStatus status,
             Pageable pageable
     );
+
+    // =========================================================
+    // SELLER-SCOPED PRODUCT SEARCH
+    // =========================================================
+
+    @EntityGraph(attributePaths = {"category", "subCategory", "brand"})
+    @Query("""
+        SELECT p
+        FROM ProductEntity p
+        WHERE p.seller.id = :sellerId
+          AND (
+              :keyword IS NULL
+              OR TRIM(:keyword) = ''
+              OR LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
+              OR LOWER(p.slug) LIKE LOWER(CONCAT('%', :keyword, '%'))
+              OR LOWER(p.description) LIKE LOWER(CONCAT('%', :keyword, '%'))
+          )
+        ORDER BY p.createdAt DESC
+        """)
+    Page<ProductEntity> searchSellerProducts(
+            @Param("sellerId") Long sellerId,
+            @Param("keyword") String keyword,
+            Pageable pageable
+    );
 }
