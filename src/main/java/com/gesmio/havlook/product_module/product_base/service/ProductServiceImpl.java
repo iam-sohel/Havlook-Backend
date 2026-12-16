@@ -759,6 +759,15 @@ public class ProductServiceImpl implements ProductService {
         );
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Page<ProductResponse> getAllProductsForAdmin(Pageable pageable) {
+        // Admin catalogue management must include both ACTIVE and INACTIVE products.
+        // ProductResponse already carries category names, status, and createdAt.
+        return productRepository.findAll(pageable)
+                .map(productMapper::toResponse);
+    }
+
     private Map<Long, ProductDetailsResponse> buildProductDetailsBatch(
             List<ProductEntity> products
     ) {

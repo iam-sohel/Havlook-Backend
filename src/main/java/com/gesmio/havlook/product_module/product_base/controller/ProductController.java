@@ -61,6 +61,36 @@ public class ProductController {
 
 
     // =========================================================
+    // ADMIN PRODUCT MANAGEMENT LIST
+    // Includes ACTIVE and INACTIVE products plus status/date metadata.
+    // =========================================================
+
+    @GetMapping("/admin")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<CommonResponseDto<Page<ProductResponse>>> getAllProductsForAdmin(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size
+    ) {
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+
+        Page<ProductResponse> response =
+                productService.getAllProductsForAdmin(pageable);
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "Admin products retrieved successfully",
+                        response
+                )
+        );
+    }
+
+
+    // =========================================================
     // GET PRODUCT BY ID
     // PUBLIC
     // =========================================================

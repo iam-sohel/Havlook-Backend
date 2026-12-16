@@ -24,6 +24,8 @@ public interface ProductService {
 
     Page<ProductDetailsResponse> getAllProducts(Pageable pageable);
 
+    Page<ProductResponse> getAllProductsForAdmin(Pageable pageable);
+
     Page<ProductResponse> getProductsByCategory(
             Long categoryId,
             Pageable pageable
