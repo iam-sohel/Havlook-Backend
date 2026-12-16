@@ -36,4 +36,14 @@ public interface SellerOrderService {
             OrderStatus status,
             Pageable pageable
     );
+
+    // =========================================================
+// SELLER - SEARCH MY ORDERS
+// =========================================================
+
+    Page<OrderResponseDTO> searchMyOrders(
+            Long sellerId,
+            String search,
+            Pageable pageable
+    );
 }

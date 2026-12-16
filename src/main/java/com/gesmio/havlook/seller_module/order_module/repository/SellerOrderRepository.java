@@ -75,4 +75,47 @@ public interface SellerOrderRepository extends JpaRepository<OrderEntity, Long> 
             @Param("status") OrderStatus status,
             Pageable pageable
     );
+    // =========================================================
+// SELLER - SEARCH ORDERS
+// =========================================================
+
+    @Query(
+            value = """
+                SELECT DISTINCT o
+                FROM OrderEntity o
+                JOIN o.items oi
+                JOIN oi.product p
+                WHERE p.seller.id = :sellerId
+                  AND (
+                       LOWER(o.orderNumber) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.shippingFullName) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.shippingPhoneNumber) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.shippingCity) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.shippingPostalCode) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(oi.productName) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(oi.sku) LIKE LOWER(CONCAT('%', :search, '%'))
+                  )
+                """,
+            countQuery = """
+                SELECT COUNT(DISTINCT o.id)
+                FROM OrderEntity o
+                JOIN o.items oi
+                JOIN oi.product p
+                WHERE p.seller.id = :sellerId
+                  AND (
+                       LOWER(o.orderNumber) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.shippingFullName) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.shippingPhoneNumber) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.shippingCity) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.shippingPostalCode) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(oi.productName) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(oi.sku) LIKE LOWER(CONCAT('%', :search, '%'))
+                  )
+                """
+    )
+    Page<OrderEntity> searchOrdersBySellerId(
+            @Param("sellerId") Long sellerId,
+            @Param("search") String search,
+            Pageable pageable
+    );
 }

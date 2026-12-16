@@ -312,4 +312,32 @@ public class SellerOrderServiceImpl implements SellerOrderService {
             );
         }
     }
+
+    // =========================================================
+// SELLER - SEARCH MY ORDERS
+// =========================================================
+
+    @Override
+    public Page<OrderResponseDTO> searchMyOrders(
+            Long sellerId,
+            String search,
+            Pageable pageable
+    ) {
+
+        validateSellerId(sellerId);
+
+        if (search == null || search.isBlank()) {
+            return getMyOrders(sellerId, pageable);
+        }
+
+        String searchTerm = search.trim();
+
+        return sellerOrderRepository
+                .searchOrdersBySellerId(
+                        sellerId,
+                        searchTerm,
+                        pageable
+                )
+                .map(order -> mapToSellerResponse(order, sellerId));
+    }
 }

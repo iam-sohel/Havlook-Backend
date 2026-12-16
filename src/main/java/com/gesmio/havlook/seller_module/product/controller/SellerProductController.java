@@ -1,5 +1,9 @@
 package com.gesmio.havlook.seller_module.product.controller;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import com.gesmio.havlook.common.dto.CommonResponseDto;
 import com.gesmio.havlook.seller_module.auth.SellerAuthorizationService;
 import com.gesmio.havlook.seller_module.product.dto.BulkProductCreateResponse;
@@ -138,4 +142,218 @@ public class SellerProductController {
                 )
         );
     }
+
+
+    // =========================================================
+    // GET SELLER PRODUCTS - PAGINATION
+    // =========================================================
+
+    @GetMapping
+    public ResponseEntity<CommonResponseDto<Page<SellerProductResponse>>>
+    getSellerProducts(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            Authentication authentication
+    ) {
+
+        Long userId = getUserId(authentication);
+
+        sellerAuthorizationService.getAuthorizedSeller(userId);
+
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+
+        Page<SellerProductResponse> response =
+                sellerProductService.getSellerProducts(
+                        userId,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "Seller products retrieved successfully",
+                        response
+                )
+        );
+    }
+
+    // =========================================================
+    // SEARCH SELLER PRODUCTS
+    // =========================================================
+
+    @GetMapping("/search")
+    public ResponseEntity<CommonResponseDto<Page<SellerProductResponse>>>
+    searchSellerProducts(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            Authentication authentication
+    ) {
+
+        Long userId = getUserId(authentication);
+
+        sellerAuthorizationService.getAuthorizedSeller(userId);
+
+        Pageable pageable = PageRequest.of(
+                Math.max(page, 0),
+                Math.min(Math.max(size, 1), 100),
+                Sort.by(Sort.Direction.DESC, "createdAt")
+        );
+
+        Page<SellerProductResponse> response =
+                sellerProductService.searchSellerProducts(
+                        userId,
+                        keyword,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "Seller product search completed",
+                        response
+                )
+        );
+    }
+
+    // =========================================================
+    // GET SELLER PRODUCT DETAILS
+    // =========================================================
+
+    @GetMapping("/{productId}")
+    public ResponseEntity<CommonResponseDto<SellerProductResponse>>
+    getSellerProductById(
+            @PathVariable Long productId,
+            Authentication authentication
+    ) {
+
+        Long userId = getUserId(authentication);
+
+        sellerAuthorizationService.getAuthorizedSeller(userId);
+
+        SellerProductResponse response =
+                sellerProductService.getSellerProductById(
+                        userId,
+                        productId
+                );
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "Product details retrieved successfully",
+                        response
+                )
+        );
+    }
+
+    // =========================================================
+    // UPDATE SELLER PRODUCT
+    // =========================================================
+
+    @PutMapping(
+            value = "/{productId}",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
+    public ResponseEntity<CommonResponseDto<SellerProductResponse>>
+    updateProduct(
+            @PathVariable Long productId,
+
+            @Valid @RequestPart("productData")
+            SellerProductCreateRequest request,
+
+            @RequestPart(value = "images", required = false)
+            MultipartFile[] images,
+
+            Authentication authentication
+    ) {
+
+        Long userId = getUserId(authentication);
+
+        sellerAuthorizationService.getAuthorizedSeller(userId);
+
+        SellerProductResponse response =
+                sellerProductService.updateProduct(
+                        userId,
+                        productId,
+                        request,
+                        images
+                );
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "Product updated successfully",
+                        response
+                )
+        );
+    }
+
+    // =========================================================
+    // ACTIVATE / DEACTIVATE PRODUCT
+    // =========================================================
+
+    @PatchMapping("/{productId}/status")
+    public ResponseEntity<CommonResponseDto<SellerProductResponse>>
+    updateProductStatus(
+            @PathVariable Long productId,
+            @RequestParam boolean active,
+            Authentication authentication
+    ) {
+
+        Long userId = getUserId(authentication);
+
+        sellerAuthorizationService.getAuthorizedSeller(userId);
+
+        SellerProductResponse response =
+                sellerProductService.updateProductStatus(
+                        userId,
+                        productId,
+                        active
+                );
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        active
+                                ? "Product activated successfully"
+                                : "Product deactivated successfully",
+                        response
+                )
+        );
+    }
+
+    // =========================================================
+    // DELETE / DEACTIVATE PRODUCT
+    // =========================================================
+
+    @DeleteMapping("/{productId}")
+    public ResponseEntity<CommonResponseDto<Void>>
+    deleteProduct(
+            @PathVariable Long productId,
+            Authentication authentication
+    ) {
+
+        Long userId = getUserId(authentication);
+
+        sellerAuthorizationService.getAuthorizedSeller(userId);
+
+        sellerProductService.deleteProduct(
+                userId,
+                productId
+        );
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "Product deactivated successfully",
+                        null
+                )
+        );
+    }
+
 }
