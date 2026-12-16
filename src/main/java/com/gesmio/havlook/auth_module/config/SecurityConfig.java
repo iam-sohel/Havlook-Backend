@@ -74,7 +74,7 @@ public class SecurityConfig {
                         // =================================================
                         // SWAGGER / OPENAPI (ADMIN ONLY)
                         // =================================================
-                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/swagger-resources/**", "/webjars/**").permitAll()
+                        .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**", "/swagger-resources/**", "/webjars/**").hasRole("ADMIN")
 
                         // =================================================
                         // PUBLIC AUTHENTICATION APIs
