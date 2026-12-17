@@ -202,18 +202,17 @@ public class ProductController {
     // SEARCH PRODUCTS
     // PUBLIC
     //
-    // Returns plain list.
-    // Frontend handles filtering/sorting/pagination.
+    // Returns enriched product details including images, variants, prices and stock.
     // =========================================================
 
     @GetMapping("/search")
     public ResponseEntity<
-            CommonResponseDto<List<ProductResponse>>
+            CommonResponseDto<List<ProductDetailsResponse>>
             > searchProducts(
             @RequestParam("keyword") String keyword
     ) {
 
-        List<ProductResponse> response =
+        List<ProductDetailsResponse> response =
                 productService.searchProducts(keyword);
 
         return ResponseEntity.ok(

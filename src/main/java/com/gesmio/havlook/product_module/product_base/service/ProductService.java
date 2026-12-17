@@ -41,7 +41,7 @@ public interface ProductService {
             Pageable pageable
     );
 
-    List<ProductResponse> searchProducts(String keyword);
+    List<ProductDetailsResponse> searchProducts(String keyword);
 
     ProductResponse updateProduct(
             Long id,

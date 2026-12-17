@@ -1,0 +1,16 @@
+package com.gesmio.havlook.notification_module.entity;
+
+public enum NotificationType {
+    ORDER_PLACED,
+    ORDER_CONFIRMED,
+    ORDER_PROCESSING,
+    ORDER_SHIPPED,
+    ORDER_DELIVERED,
+    ORDER_CANCELLED,
+    ORDER_RETURN_REQUESTED,
+    ORDER_RETURN_APPROVED,
+    ORDER_RETURNED,
+    REFUND_INITIATED,
+    REFUND_COMPLETED,
+    REFUND_FAILED
+}

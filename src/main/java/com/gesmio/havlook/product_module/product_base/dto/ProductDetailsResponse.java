@@ -34,6 +34,8 @@ public class ProductDetailsResponse {
 
     private Long brandId;
 
+    private String brandName;
+
     private ProductInformationResponse information;
 
     private List<ProductSpecificationResponse> specifications;

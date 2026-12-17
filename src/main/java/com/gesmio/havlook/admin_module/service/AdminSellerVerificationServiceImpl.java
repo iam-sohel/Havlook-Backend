@@ -75,17 +75,13 @@ public class AdminSellerVerificationServiceImpl
 
     @Override
     @Transactional(readOnly = true)
-    public SellerVerification getVerificationBySellerId(
-            Long sellerId
-    ) {
+    public SellerVerification getVerificationBySellerId(Long sellerId) {
 
         validateSellerExists(sellerId);
 
         return sellerVerificationRepository
                 .findBySellerId(sellerId)
-                .orElseThrow(() ->
-                        new SellerVerificationNotFoundException(sellerId)
-                );
+                .orElse(null);
     }
 
 
