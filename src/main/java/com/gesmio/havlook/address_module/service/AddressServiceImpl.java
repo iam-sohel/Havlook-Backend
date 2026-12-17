@@ -1,3 +1,4 @@
+
 package com.gesmio.havlook.address_module.service;
 
 import com.gesmio.havlook.address_module.dto.AddressRequestDTO;
@@ -33,6 +34,9 @@ public class AddressServiceImpl implements AddressService {
     ) {
 
         Customer customer = getCustomer(userId);
+
+        // Check whether the same address already exists
+        validateDuplicateAddress(customer, requestDto, null);
 
         List<Address> existingAddresses =
                 addressRepository.findByCustomerOrderByIsDefaultDescCreatedAtDesc(
@@ -123,6 +127,9 @@ public class AddressServiceImpl implements AddressService {
                         new AddressNotFoundException("Address not found")
                 );
 
+        // Exclude current address ID while checking duplicates
+        validateDuplicateAddress(customer, requestDto, addressId);
+
         boolean requestedDefault =
                 Boolean.TRUE.equals(requestDto.getIsDefault());
 
@@ -130,7 +137,8 @@ public class AddressServiceImpl implements AddressService {
          * If this address is being changed to default,
          * remove default status from all other addresses.
          */
-        if (requestedDefault && !Boolean.TRUE.equals(address.getIsDefault())) {
+        if (requestedDefault
+                && !Boolean.TRUE.equals(address.getIsDefault())) {
 
             addressRepository.resetDefaultAddressForCustomer(customer);
 
@@ -139,10 +147,17 @@ public class AddressServiceImpl implements AddressService {
 
         /*
          * Do not allow the existing default address to become
-         * non-default without another default address being selected.
+         * non-default without another default being selected.
          */
-        if (!requestedDefault && Boolean.TRUE.equals(address.getIsDefault())) {
+        if (!requestedDefault
+                && Boolean.TRUE.equals(address.getIsDefault())) {
+
             address.setIsDefault(true);
+        }
+
+        if (!Boolean.TRUE.equals(address.getIsDefault())
+                && !requestedDefault) {
+            address.setIsDefault(false);
         }
 
         address.setFullName(requestDto.getFullName());
@@ -230,6 +245,37 @@ public class AddressServiceImpl implements AddressService {
         Address savedAddress = addressRepository.save(address);
 
         return mapToResponse(savedAddress);
+    }
+
+    // =========================================================
+    // DUPLICATE ADDRESS VALIDATION
+    // =========================================================
+
+    private void validateDuplicateAddress(
+            Customer customer,
+            AddressRequestDTO requestDto,
+            Long excludeAddressId
+    ) {
+
+        boolean duplicateExists =
+                addressRepository
+                        .existsByCustomerAndFullNameAndPhoneNumberAndStreetAddressAndCityAndStateAndPostalCodeAndCountry(
+                                customer,
+                                requestDto.getFullName(),
+                                requestDto.getPhoneNumber(),
+                                requestDto.getStreetAddress(),
+                                requestDto.getCity(),
+                                requestDto.getState(),
+                                requestDto.getPostalCode(),
+                                requestDto.getCountry()
+
+                        );
+
+        if (duplicateExists) {
+            throw new IllegalArgumentException(
+                    "This address already exists"
+            );
+        }
     }
 
     // =========================================================

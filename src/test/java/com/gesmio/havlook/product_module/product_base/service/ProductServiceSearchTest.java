@@ -68,7 +68,7 @@ class ProductServiceSearchTest {
         when(productRepository.searchByKeyword(eq("livpure"), eq(ProductStatus.ACTIVE), pageableCaptor.capture()))
                 .thenReturn(List.of());
 
-        productService.searchProducts(" livpure ");
+        assertThat(productService.searchProducts(" livpure ")).isEmpty();
 
         Pageable captured = pageableCaptor.getValue();
         assertThat(captured.getPageNumber()).isEqualTo(0);

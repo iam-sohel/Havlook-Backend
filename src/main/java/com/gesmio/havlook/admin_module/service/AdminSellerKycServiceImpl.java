@@ -4,6 +4,7 @@ package com.gesmio.havlook.admin_module.service;
 import com.gesmio.havlook.admin_module.exceptions.AdminSellerKycNotFoundException;
 import com.gesmio.havlook.admin_module.exceptions.AdminSellerKycStateException;
 import com.gesmio.havlook.admin_module.exceptions.AdminSellerKycValidationException;
+import com.gesmio.havlook.admin_module.exceptions.AdminSellerNotFoundException;
 import com.gesmio.havlook.seller_module.sellerKyc.dto.SellerKycResponse;
 import com.gesmio.havlook.seller_module.sellerKyc.entity.KycStatus;
 import com.gesmio.havlook.seller_module.sellerKyc.entity.SellerKyc;
@@ -80,18 +81,28 @@ public class AdminSellerKycServiceImpl
     // =========================================================
     // GET KYC BY SELLER ID
     // =========================================================
-
     @Override
     @Transactional(readOnly = true)
-    public SellerKycResponse getKycBySellerId(
-            Long sellerId
-    ) {
+    public SellerKycResponse getKycBySellerId(Long sellerId) {
 
-        SellerKyc sellerKyc =
-                getSellerKyc(sellerId);
+        if (sellerId == null || sellerId <= 0) {
+            throw new AdminSellerKycValidationException(
+                    "Invalid seller id"
+            );
+        }
 
-        return mapToResponse(sellerKyc);
+        sellerRepository.findById(sellerId)
+                .orElseThrow(() ->
+                        new AdminSellerNotFoundException(
+                                "Seller not found for ID: " + sellerId
+                        )
+                );
+
+        return sellerKycRepository.findBySellerId(sellerId)
+                .map(this::mapToResponse)
+                .orElse(null);
     }
+
 
     // =========================================================
     // APPROVE KYC

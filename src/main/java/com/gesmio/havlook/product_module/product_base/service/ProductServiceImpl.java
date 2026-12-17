@@ -1023,6 +1023,11 @@ public class ProductServiceImpl implements ProductService {
                                                     ? product.getBrand().getId()
                                                     : null
                                     )
+                                    .brandName(
+                                            product.getBrand() != null
+                                                    ? product.getBrand().getName()
+                                                    : null
+                                    )
                                     .specifications(specifications)
                                     .images(images)
                                     .variants(variantResponses)
@@ -1144,7 +1149,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProductResponse> searchProducts(
+    public List<ProductDetailsResponse> searchProducts(
             String keyword
     ) {
 
@@ -1174,14 +1179,25 @@ public class ProductServiceImpl implements ProductService {
                 Sort.by(Sort.Direction.ASC, "name")
         );
 
-        return productRepository
-                .searchByKeyword(
+        List<ProductEntity> matchedProducts =
+                productRepository.searchByKeyword(
                         normalizedKeyword,
                         ProductStatus.ACTIVE,
                         searchLimit
-                )
-                .stream()
-                .map(productMapper::toResponse)
+                );
+
+        if (matchedProducts.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // Reuse the catalogue's batch enrichment so search returns the same
+        // images, active variants, prices and stock information as product listings.
+        Map<Long, ProductDetailsResponse> detailsByProductId =
+                buildProductDetailsBatch(matchedProducts);
+
+        // Preserve repository relevance/order rather than relying on Map iteration order.
+        return matchedProducts.stream()
+                .map(product -> detailsByProductId.get(product.getId()))
                 .toList();
     }
 

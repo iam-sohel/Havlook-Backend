@@ -1,3 +1,4 @@
+
 package com.gesmio.havlook.admin_module.controller;
 
 import com.gesmio.havlook.admin_module.service.AdminSellerKycService;
@@ -8,9 +9,11 @@ import com.gesmio.havlook.auth_module.util.JwtUtil;
 import com.gesmio.havlook.user_module.entity.Role;
 import com.gesmio.havlook.user_module.entity.User;
 import com.gesmio.havlook.user_module.repository.UserRepository;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -54,17 +57,33 @@ class AdminSellerKycControllerTest {
     void setUp() {
         Role adminRole = new Role();
         adminRole.setName("ADMIN");
-        User admin = User.builder().id(99L).email("admin@test.com").password("p").role(adminRole).enabled(true).build();
+
+        User admin = User.builder()
+                .id(99L)
+                .email("admin@test.com")
+                .password("p")
+                .role(adminRole)
+                .enabled(true)
+                .build();
+
         adminDetails = new CustomUserDetails(admin);
 
         Role sellerRole = new Role();
         sellerRole.setName("SELLER");
-        User seller = User.builder().id(2L).email("seller@test.com").password("p").role(sellerRole).enabled(true).build();
+
+        User seller = User.builder()
+                .id(2L)
+                .email("seller@test.com")
+                .password("p")
+                .role(sellerRole)
+                .enabled(true)
+                .build();
+
         sellerDetails = new CustomUserDetails(seller);
     }
 
     @Test
-    @DisplayName("GET /api/v1/admin/sellers/kyc/pending -> 403 for SELLER")
+    @DisplayName("GET pending KYC -> 403 for SELLER")
     void getPendingKyc_asSeller_shouldReturn403() throws Exception {
         mockMvc.perform(get("/api/v1/admin/sellers/kyc/pending")
                         .with(user(sellerDetails)))
@@ -72,9 +91,10 @@ class AdminSellerKycControllerTest {
     }
 
     @Test
-    @DisplayName("GET /api/v1/admin/sellers/kyc/pending -> 200 for ADMIN")
+    @DisplayName("GET pending KYC -> 200 for ADMIN")
     void getPendingKyc_asAdmin_shouldReturn200() throws Exception {
-        when(adminSellerKycService.getPendingKyc(any())).thenReturn(Page.empty());
+        when(adminSellerKycService.getPendingKyc(any()))
+                .thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/v1/admin/sellers/kyc/pending")
                         .with(user(adminDetails)))
@@ -83,7 +103,7 @@ class AdminSellerKycControllerTest {
     }
 
     @Test
-    @DisplayName("PUT /api/v1/admin/sellers/10/kyc/approve -> 200 for ADMIN")
+    @DisplayName("PUT approve KYC -> 200 for ADMIN")
     void approveKyc_asAdmin_shouldReturn200() throws Exception {
         doNothing().when(adminSellerKycService).approveKyc(10L, 99L);
 
@@ -94,7 +114,7 @@ class AdminSellerKycControllerTest {
     }
 
     @Test
-    @DisplayName("PUT /api/v1/admin/sellers/10/kyc/reject -> 400 JSON when rejectionReason is blank")
+    @DisplayName("PUT reject KYC -> 400 when rejection reason is blank")
     void rejectKyc_blankReason_shouldReturn400() throws Exception {
         mockMvc.perform(put("/api/v1/admin/sellers/10/kyc/reject")
                         .with(user(adminDetails))
@@ -104,4 +124,5 @@ class AdminSellerKycControllerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.errorCode").value("VALIDATION_ERROR"));
     }
+
 }
