@@ -4,6 +4,7 @@ import com.gesmio.havlook.auth_module.security.CustomUserDetails;
 import com.gesmio.havlook.common.dto.CommonResponseDto;
 import com.gesmio.havlook.customer_module.dto.CustomerResponse;
 import com.gesmio.havlook.customer_module.dto.CustomerUpdateRequest;
+import com.gesmio.havlook.customer_module.dto.DeleteAccountRequest;
 import com.gesmio.havlook.customer_module.exceptions.CustomerUserNotFoundException;
 import com.gesmio.havlook.customer_module.service.CustomerService;
 import jakarta.validation.Valid;
@@ -135,5 +136,19 @@ public class CustomerController {
         }
 
         return userId;
+    }
+
+    @DeleteMapping("/me")
+    public ResponseEntity<CommonResponseDto<Void>> deleteMyAccount(
+            @Valid @RequestBody DeleteAccountRequest request,
+            Authentication authentication
+    ) {
+        Long userId = getAuthenticatedUserId(authentication);
+
+        customerService.deleteMyAccount(userId, request.getPassword());
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(true, "Account deleted successfully", null)
+        );
     }
 }

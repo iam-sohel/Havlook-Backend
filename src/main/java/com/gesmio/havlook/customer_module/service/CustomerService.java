@@ -13,4 +13,6 @@ public interface CustomerService {
     );
 
     void deactivateMyAccount(Long userId);
+
+    void deleteMyAccount(Long userId, String password);
 }

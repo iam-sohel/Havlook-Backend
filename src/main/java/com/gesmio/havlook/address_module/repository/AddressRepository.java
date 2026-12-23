@@ -15,6 +15,7 @@ import java.util.Optional;
 @Repository
 public interface AddressRepository extends JpaRepository<Address, Long> {
 
+    void deleteByCustomer(Customer customer);
     // =========================================================
     // GET CUSTOMER ADDRESSES
     // =========================================================

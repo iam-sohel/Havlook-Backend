@@ -98,4 +98,14 @@ public interface RefreshTokenRepository
     // DELETE ALL TOKENS
 
     void deleteAllByUserId(Long userId);
+
+    @Modifying
+    @Query("""
+        update RefreshToken rt
+           set rt.revoked = true, rt.revokedAt = :now
+         where rt.user.id = :userId
+           and rt.revoked = false
+        """)
+    int revokeAllActiveForUser(@Param("userId") Long userId,
+                               @Param("now") LocalDateTime now);
 }

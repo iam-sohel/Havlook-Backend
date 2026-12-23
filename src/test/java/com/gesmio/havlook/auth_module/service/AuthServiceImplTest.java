@@ -40,6 +40,8 @@ class AuthServiceImplTest {
 
     @InjectMocks
     private AuthServiceImpl authService;
+    @Mock
+    private LoginAttemptService loginAttemptService;
 
     @Mock private UserRepository userRepository;
     @Mock private RoleRepository roleRepository;
