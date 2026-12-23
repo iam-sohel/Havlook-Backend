@@ -47,6 +47,7 @@ public class AuthServiceImpl implements AuthService {
 
     private final JwtUtil jwtUtil;
     private final RefreshTokenService refreshTokenService;
+    private final LoginAttemptService loginAttemptService;
 
     private final SellerRepository sellerRepository;
 
@@ -547,7 +548,9 @@ public class AuthServiceImpl implements AuthService {
             LoginRequest request,
             DeviceInfo deviceInfo) {
 
-        if (!user.isEnabled()) {
+        // Disabled or locked accounts get the same generic message,
+        // so account state is not revealed to the caller.
+        if (!user.isEnabled() || loginAttemptService.isLocked(user)) {
             throw new InvalidCredentialsException(
                     "Invalid email/phone or password"
             );
@@ -557,10 +560,16 @@ public class AuthServiceImpl implements AuthService {
                 request.getPassword(),
                 user.getPassword())) {
 
+            // Saved in a separate transaction so the counter
+            // survives the exception thrown below.
+            loginAttemptService.recordFailure(user.getId());
+
             throw new InvalidCredentialsException(
                     "Invalid email/phone or password"
             );
         }
+
+        loginAttemptService.recordSuccess(user.getId());
 
         // Generate a unique server-side identifier for this login session.
         String sessionId = UUID.randomUUID().toString();

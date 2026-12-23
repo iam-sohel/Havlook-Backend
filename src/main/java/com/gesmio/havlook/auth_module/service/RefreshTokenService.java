@@ -8,6 +8,7 @@ import com.gesmio.havlook.user_module.entity.User;
 
 import lombok.RequiredArgsConstructor;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,9 +20,13 @@ import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.UUID;
 
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
+    // existing fields...
+    private final TokenReuseGuard tokenReuseGuard;
 
     private static final int TOKEN_BYTES = 64;
     private static final long REFRESH_TOKEN_EXPIRY_DAYS = 30;
@@ -113,6 +118,9 @@ public class RefreshTokenService {
                 );
 
         if (refreshToken.isRevoked()) {
+            Long userId = refreshToken.getUser().getId();
+            log.warn("Refresh token reuse detected, userId={}", userId);
+            tokenReuseGuard.revokeAllOnReuse(userId);
             throw new TokenException("Refresh token has been revoked");
         }
 
