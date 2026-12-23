@@ -1,3 +1,4 @@
+
 package com.gesmio.havlook.auth_module.service;
 
 import com.gesmio.havlook.auth_module.dto.ForgotPasswordRequest;
@@ -12,6 +13,7 @@ import com.gesmio.havlook.auth_module.dto.SendEmailOtpRequest;
 import com.gesmio.havlook.auth_module.dto.TokenRefreshResponse;
 import com.gesmio.havlook.auth_module.dto.VerifyEmailOtpRequest;
 import com.gesmio.havlook.auth_module.dto.VerifyResetOtpRequest;
+import com.gesmio.havlook.device_detection.dto.DeviceInfo;
 
 public interface AuthService {
 
@@ -39,11 +41,19 @@ public interface AuthService {
     // LOGIN
     // =========================================================
 
+    // Existing methods - retained for backward compatibility
     LoginResponse login(LoginRequest request);
 
     LoginResponse customerLogin(LoginRequest request);
 
     LoginResponse adminLogin(LoginRequest request);
+
+    // Device-aware login methods
+    LoginResponse login(LoginRequest request, DeviceInfo deviceInfo);
+
+    LoginResponse customerLogin(LoginRequest request, DeviceInfo deviceInfo);
+
+    LoginResponse adminLogin(LoginRequest request, DeviceInfo deviceInfo);
 
 
     // =========================================================
@@ -57,6 +67,10 @@ public interface AuthService {
     // LOGOUT
     // =========================================================
 
+    // Logout only the current device/session
+    void logoutSession(Long userId, String sessionId);
+
+    // Logout all active sessions for the user
     void logout(Long userId);
 
 
@@ -96,7 +110,10 @@ public interface AuthService {
 
     void resetPassword(ResetPasswordRequest request);
 
+
+    // =========================================================
     // SELLER PASSWORD RECOVERY
+    // =========================================================
 
     void forgotSellerPassword(ForgotPasswordRequest request);
 

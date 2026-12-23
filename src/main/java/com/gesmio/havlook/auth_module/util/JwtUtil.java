@@ -1,8 +1,10 @@
+
 package com.gesmio.havlook.auth_module.util;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +14,8 @@ import java.util.Date;
 
 @Component
 public class JwtUtil {
+
+    private static final String SESSION_ID_CLAIM = "sid";
 
     private final SecretKey secretKey;
     private final long expirationMillis;
@@ -40,9 +44,8 @@ public class JwtUtil {
         this.expirationMillis = expirationMillis;
     }
 
-
     // =========================================================
-    // GENERATE ACCESS TOKEN
+    // GENERATE ACCESS TOKEN - LEGACY
     // =========================================================
 
     public String generateAccessToken(
@@ -53,11 +56,35 @@ public class JwtUtil {
         return generateAccessToken(userId, email, role, 0);
     }
 
+    // =========================================================
+    // GENERATE ACCESS TOKEN - TOKEN VERSION
+    // =========================================================
+
     public String generateAccessToken(
             Long userId,
             String email,
             String role,
             Integer tokenVersion
+    ) {
+        return generateAccessToken(
+                userId,
+                email,
+                role,
+                tokenVersion,
+                null
+        );
+    }
+
+    // =========================================================
+    // GENERATE ACCESS TOKEN - SESSION AWARE
+    // =========================================================
+
+    public String generateAccessToken(
+            Long userId,
+            String email,
+            String role,
+            Integer tokenVersion,
+            String sessionId
     ) {
 
         if (userId == null) {
@@ -72,6 +99,21 @@ public class JwtUtil {
             );
         }
 
+        if (tokenVersion != null && tokenVersion < 0) {
+            throw new IllegalArgumentException(
+                    "Token version cannot be negative"
+            );
+        }
+
+        if (sessionId != null && sessionId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "Session ID cannot be blank"
+            );
+        }
+
+        int effectiveTokenVersion =
+                tokenVersion != null ? tokenVersion : 0;
+
         Date now = new Date();
 
         Date expiry = new Date(
@@ -81,16 +123,18 @@ public class JwtUtil {
         var builder = Jwts.builder()
                 .subject(userId.toString())
                 .claim("role", role)
-                .claim("tv", tokenVersion != null ? tokenVersion : 0)
+                .claim("tv", effectiveTokenVersion)
                 .issuedAt(now)
                 .expiration(expiry);
 
-        /*
-         * Email is optional because phone-only customers
-         * do not have an email address.
-         */
+        // Email is optional for phone-only customers.
         if (email != null && !email.isBlank()) {
             builder.claim("email", email);
+        }
+
+        // Session ID is included for device-aware sessions.
+        if (sessionId != null) {
+            builder.claim(SESSION_ID_CLAIM, sessionId);
         }
 
         return builder
@@ -98,12 +142,17 @@ public class JwtUtil {
                 .compact();
     }
 
-
     // =========================================================
     // EXTRACT ALL CLAIMS
     // =========================================================
 
     public Claims extractAllClaims(String token) {
+
+        if (token == null || token.isBlank()) {
+            throw new IllegalArgumentException(
+                    "JWT token is required"
+            );
+        }
 
         return Jwts.parser()
                 .verifyWith(secretKey)
@@ -111,7 +160,6 @@ public class JwtUtil {
                 .parseSignedClaims(token)
                 .getPayload();
     }
-
 
     // =========================================================
     // EXTRACT USER ID
@@ -140,17 +188,56 @@ public class JwtUtil {
         }
     }
 
+    // =========================================================
+    // EXTRACT TOKEN VERSION
+    // =========================================================
+
     public Integer extractTokenVersion(Claims claims) {
+
         if (claims == null) {
             return null;
         }
-        Object tv = claims.get("tv");
-        if (tv instanceof Number num) {
-            return num.intValue();
+
+        Object tokenVersion = claims.get("tv");
+
+        if (!(tokenVersion instanceof Number number)) {
+            return null;
         }
-        return null;
+
+        long value = number.longValue();
+
+        if (value < 0
+                || value > Integer.MAX_VALUE
+                || number.doubleValue() != (double) value) {
+            return null;
+        }
+
+        return (int) value;
     }
 
+    // =========================================================
+    // EXTRACT SESSION ID
+    // =========================================================
+
+    public String extractSessionId(Claims claims) {
+
+        if (claims == null) {
+            return null;
+        }
+
+        Object sessionId = claims.get(SESSION_ID_CLAIM);
+
+        if (!(sessionId instanceof String value)
+                || value.isBlank()) {
+            return null;
+        }
+
+        return value;
+    }
+
+    public String extractSessionId(String token) {
+        return extractSessionId(extractAllClaims(token));
+    }
 
     // =========================================================
     // EXTRACT EMAIL
@@ -162,7 +249,6 @@ public class JwtUtil {
                 .get("email", String.class);
     }
 
-
     // =========================================================
     // EXTRACT ROLE
     // =========================================================
@@ -172,7 +258,6 @@ public class JwtUtil {
         return extractAllClaims(token)
                 .get("role", String.class);
     }
-
 
     // =========================================================
     // EXTRACT EXPIRATION
@@ -184,17 +269,17 @@ public class JwtUtil {
                 .getExpiration();
     }
 
-
     // =========================================================
     // CHECK EXPIRATION
     // =========================================================
 
     public boolean isTokenExpired(String token) {
 
-        return extractExpiration(token)
-                .before(new Date());
-    }
+        Date expiration = extractExpiration(token);
 
+        return expiration == null
+                || !expiration.after(new Date());
+    }
 
     // =========================================================
     // VALIDATE TOKEN BY USER ID
@@ -207,8 +292,7 @@ public class JwtUtil {
 
         try {
 
-            Long tokenUserId =
-                    extractUserId(token);
+            Long tokenUserId = extractUserId(token);
 
             return tokenUserId != null
                     && userId != null
@@ -216,7 +300,6 @@ public class JwtUtil {
                     && !isTokenExpired(token);
 
         } catch (Exception ex) {
-
             return false;
         }
     }

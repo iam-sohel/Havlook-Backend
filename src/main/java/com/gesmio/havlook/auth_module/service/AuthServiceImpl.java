@@ -5,6 +5,7 @@ import com.gesmio.havlook.auth_module.entity.*;
 import com.gesmio.havlook.auth_module.exceptions.*;
 import com.gesmio.havlook.auth_module.repository.*;
 import com.gesmio.havlook.auth_module.util.JwtUtil;
+import com.gesmio.havlook.device_detection.dto.DeviceInfo;
 import com.gesmio.havlook.customer_module.entity.Customer;
 import com.gesmio.havlook.customer_module.repository.CustomerRepository;
 import com.gesmio.havlook.seller_module.seller.entity.Seller;
@@ -24,6 +25,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -467,12 +469,20 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public LoginResponse login(LoginRequest request) {
+        return login(request, null);
+    }
+
+    @Override
+    @Transactional
+    public LoginResponse login(
+            LoginRequest request,
+            DeviceInfo deviceInfo) {
 
         validateLoginRequest(request);
 
         User user = findUserForLogin(request);
 
-        return authenticateUser(user, request);
+        return authenticateUser(user, request, deviceInfo);
     }
 
 
@@ -482,8 +492,15 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
+    public LoginResponse customerLogin(LoginRequest request) {
+        return customerLogin(request, null);
+    }
+
+    @Override
+    @Transactional
     public LoginResponse customerLogin(
-            LoginRequest request) {
+            LoginRequest request,
+            DeviceInfo deviceInfo) {
 
         validateLoginRequest(request);
 
@@ -491,7 +508,7 @@ public class AuthServiceImpl implements AuthService {
 
         validateRole(user, CUSTOMER_ROLE);
 
-        return authenticateUser(user, request);
+        return authenticateUser(user, request, deviceInfo);
     }
 
 
@@ -501,8 +518,15 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
+    public LoginResponse adminLogin(LoginRequest request) {
+        return adminLogin(request, null);
+    }
+
+    @Override
+    @Transactional
     public LoginResponse adminLogin(
-            LoginRequest request) {
+            LoginRequest request,
+            DeviceInfo deviceInfo) {
 
         validateLoginRequest(request);
 
@@ -510,7 +534,7 @@ public class AuthServiceImpl implements AuthService {
 
         validateRole(user, ADMIN_ROLE);
 
-        return authenticateUser(user, request);
+        return authenticateUser(user, request, deviceInfo);
     }
 
 
@@ -520,7 +544,8 @@ public class AuthServiceImpl implements AuthService {
 
     private LoginResponse authenticateUser(
             User user,
-            LoginRequest request) {
+            LoginRequest request,
+            DeviceInfo deviceInfo) {
 
         if (!user.isEnabled()) {
             throw new InvalidCredentialsException(
@@ -537,21 +562,41 @@ public class AuthServiceImpl implements AuthService {
             );
         }
 
+        // Generate a unique server-side identifier for this login session.
+        String sessionId = UUID.randomUUID().toString();
+
+        // Device metadata is descriptive only; it is not authentication proof.
+        String platform = deviceInfo != null
+                ? deviceInfo.getPlatform()
+                : null;
+
+        String deviceModel = deviceInfo != null
+                ? deviceInfo.getDeviceModel()
+                : null;
+
+        String refreshToken =
+                refreshTokenService.createRefreshToken(
+                        user,
+                        sessionId,
+                        null,
+                        platform,
+                        deviceModel
+                );
+
         String accessToken =
                 jwtUtil.generateAccessToken(
                         user.getId(),
                         user.getEmail(),
                         user.getRole().getName(),
-                        user.getEffectiveTokenVersion()
+                        user.getEffectiveTokenVersion(),
+                        sessionId
                 );
-
-        String refreshToken =
-                refreshTokenService.createRefreshToken(user);
 
         return LoginResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .tokenType("Bearer")
+                .sessionId(sessionId)
                 .userId(user.getId())
                 .firstName(user.getFirstName())
                 .lastName(user.getLastName())
@@ -592,9 +637,9 @@ public class AuthServiceImpl implements AuthService {
     public TokenRefreshResponse refreshAccessToken(
             RefreshTokenRequest request) {
 
-        if (request == null ||
-                request.getRefreshToken() == null ||
-                request.getRefreshToken().isBlank()) {
+        if (request == null
+                || request.getRefreshToken() == null
+                || request.getRefreshToken().isBlank()) {
 
             throw new TokenException(
                     "Refresh token is required"
@@ -617,20 +662,39 @@ public class AuthServiceImpl implements AuthService {
             );
         }
 
-        refreshTokenService.revokeToken(
-                oldRefreshToken
-        );
+        String sessionId = oldRefreshToken.getSessionId();
+
+        // Legacy refresh-token rows may not yet contain a session ID.
+        if (sessionId == null || sessionId.isBlank()) {
+            sessionId = UUID.randomUUID().toString();
+        }
+
+        String deviceIdentifier =
+                oldRefreshToken.getDeviceIdentifier();
+        String platform = oldRefreshToken.getPlatform();
+        String deviceModel = oldRefreshToken.getDeviceModel();
+
+        // Revoke the previous refresh token and create its replacement
+        // under the same session ID.
+        refreshTokenService.revokeToken(oldRefreshToken);
+
+        String newRefreshToken =
+                refreshTokenService.createRefreshToken(
+                        user,
+                        sessionId,
+                        deviceIdentifier,
+                        platform,
+                        deviceModel
+                );
 
         String newAccessToken =
                 jwtUtil.generateAccessToken(
                         user.getId(),
                         user.getEmail(),
                         user.getRole().getName(),
-                        user.getEffectiveTokenVersion()
+                        user.getEffectiveTokenVersion(),
+                        sessionId
                 );
-
-        String newRefreshToken =
-                refreshTokenService.createRefreshToken(user);
 
         return TokenRefreshResponse.builder()
                 .accessToken(newAccessToken)
@@ -644,6 +708,41 @@ public class AuthServiceImpl implements AuthService {
     // =========================================================
     // LOGOUT
     // =========================================================
+
+    /**
+     * Revokes only the specified authenticated session.
+     * The sessionId must come from the verified JWT, not an arbitrary
+     * client-supplied value.
+     */
+    @Override
+    @Transactional
+    public void logoutSession(Long userId, String sessionId) {
+
+        if (userId == null) {
+            throw new InvalidAuthRequestException(
+                    "Authenticated user is required"
+            );
+        }
+
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new InvalidAuthRequestException(
+                    "Authenticated session is required"
+            );
+        }
+
+        int revokedCount =
+                refreshTokenService.revokeSession(
+                        userId,
+                        sessionId
+                );
+
+        if (revokedCount == 0) {
+            throw new TokenException(
+                    "Active session not found"
+            );
+        }
+    }
+
 
     @Override
     @Transactional

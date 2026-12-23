@@ -1,6 +1,7 @@
 package com.gesmio.havlook.payment_module.controller;
 
 import com.gesmio.havlook.auth_module.config.SecurityConfig;
+import com.gesmio.havlook.auth_module.repository.RefreshTokenRepository;
 import com.gesmio.havlook.auth_module.security.CustomUserDetails;
 import com.gesmio.havlook.auth_module.util.JwtAuthenticationFilter;
 import com.gesmio.havlook.auth_module.util.JwtUtil;
@@ -44,6 +45,9 @@ class PaymentControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private RefreshTokenRepository refreshTokenRepository;
 
     @MockitoBean
     private PaymentService paymentService;

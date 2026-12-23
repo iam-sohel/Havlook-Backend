@@ -1,10 +1,13 @@
+
 package com.gesmio.havlook.auth_module.service;
 
 import com.gesmio.havlook.auth_module.entity.RefreshToken;
 import com.gesmio.havlook.auth_module.exceptions.TokenException;
 import com.gesmio.havlook.auth_module.repository.RefreshTokenRepository;
 import com.gesmio.havlook.user_module.entity.User;
+
 import lombok.RequiredArgsConstructor;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,6 +17,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -26,48 +30,64 @@ public class RefreshTokenService {
 
     private final SecureRandom secureRandom = new SecureRandom();
 
-
     // =========================================================
-    // CREATE REFRESH TOKEN
+    // CREATE REFRESH TOKEN - NEW LOGIN SESSION
     // =========================================================
 
     /**
-     * Creates a cryptographically secure refresh token.
-     *
-     * The raw token is returned only to the caller.
+     * Creates a new refresh token and a new session.
      * Only the SHA-256 hash is stored in the database.
      */
     @Transactional
     public String createRefreshToken(User user) {
 
-        if (user == null || user.getId() == null) {
-            throw new TokenException(
-                    "User is required to create a refresh token"
-            );
+        return createRefreshToken(
+                user,
+                UUID.randomUUID().toString(),
+                null,
+                null,
+                null
+        );
+    }
+
+    /**
+     * Creates a refresh token with the supplied session metadata.
+     */
+    @Transactional
+    public String createRefreshToken(
+            User user,
+            String sessionId,
+            String deviceIdentifier,
+            String platform,
+            String deviceModel
+    ) {
+
+        validateUser(user);
+
+        if (sessionId == null || sessionId.isBlank()) {
+            throw new TokenException("Session ID is required");
         }
 
         String rawToken = generateSecureToken();
-
         LocalDateTime now = LocalDateTime.now();
 
-        RefreshToken refreshToken =
-                RefreshToken.builder()
-                        .user(user)
-                        .tokenHash(hashToken(rawToken))
-                        .expiresAt(
-                                now.plusDays(
-                                        REFRESH_TOKEN_EXPIRY_DAYS
-                                )
-                        )
-                        .revoked(false)
-                        .createdAt(now)
-                        .build();
+        RefreshToken refreshToken = RefreshToken.builder()
+                .user(user)
+                .tokenHash(hashToken(rawToken))
+                .sessionId(sessionId)
+                .deviceIdentifier(normalize(deviceIdentifier))
+                .platform(normalize(platform))
+                .deviceModel(normalize(deviceModel))
+                .expiresAt(now.plusDays(REFRESH_TOKEN_EXPIRY_DAYS))
+                .revoked(false)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
 
         refreshTokenRepository.save(refreshToken);
 
         return rawToken;
     }
-
 
     // =========================================================
     // VALIDATE REFRESH TOKEN
@@ -75,120 +95,118 @@ public class RefreshTokenService {
 
     /**
      * Validates and locks the refresh-token row.
-     *
-     * The pessimistic lock prevents two concurrent refresh
-     * requests from successfully consuming the same token.
+     * Pessimistic locking protects against concurrent token use.
      */
     @Transactional
-    public RefreshToken validateRefreshToken(
-            String rawToken) {
+    public RefreshToken validateRefreshToken(String rawToken) {
 
         if (rawToken == null || rawToken.isBlank()) {
-            throw new TokenException(
-                    "Refresh token is required"
-            );
+            throw new TokenException("Refresh token is required");
         }
 
-        String tokenHash =
-                hashToken(rawToken.trim());
+        String tokenHash = hashToken(rawToken.trim());
 
-        RefreshToken refreshToken =
-                refreshTokenRepository
-                        .findByTokenHashForUpdate(tokenHash)
-                        .orElseThrow(() ->
-                                new TokenException(
-                                        "Invalid refresh token"
-                                )
-                        );
+        RefreshToken refreshToken = refreshTokenRepository
+                .findByTokenHashForUpdate(tokenHash)
+                .orElseThrow(() ->
+                        new TokenException("Invalid refresh token")
+                );
 
         if (refreshToken.isRevoked()) {
-            throw new TokenException(
-                    "Refresh token has been revoked"
-            );
+            throw new TokenException("Refresh token has been revoked");
         }
 
-        LocalDateTime expiresAt =
-                refreshToken.getExpiresAt();
+        LocalDateTime expiresAt = refreshToken.getExpiresAt();
 
-        if (expiresAt == null ||
-                !expiresAt.isAfter(
-                        LocalDateTime.now()
-                )) {
-
-            throw new TokenException(
-                    "Refresh token has expired"
-            );
+        if (expiresAt == null || !expiresAt.isAfter(LocalDateTime.now())) {
+            throw new TokenException("Refresh token has expired");
         }
 
-        User user =
-                refreshToken.getUser();
-
-        if (user == null) {
-            throw new TokenException(
-                    "User account not found"
-            );
-        }
-
-        if (!user.isEnabled()) {
-            throw new TokenException(
-                    "User account is disabled"
-            );
-        }
+        validateUser(refreshToken.getUser());
 
         return refreshToken;
     }
 
-
     // =========================================================
-    // ROTATE REFRESH TOKEN
+    // ROTATE REFRESH TOKEN - PRESERVE SESSION
     // =========================================================
 
     /**
-     * Rotates a refresh token atomically.
-     *
-     * The existing token is first locked and validated,
-     * then revoked, and a new refresh token is created.
+     * Revokes the old token and creates a replacement token
+     * while retaining the existing session and device metadata.
      */
     @Transactional
-    public String rotateRefreshToken(
-            String rawToken) {
+    public String rotateRefreshToken(String rawToken) {
 
-        RefreshToken oldToken =
-                validateRefreshToken(rawToken);
+        RefreshToken oldToken = validateRefreshToken(rawToken);
 
-        User user =
-                oldToken.getUser();
+        User user = oldToken.getUser();
+
+        String sessionId = oldToken.getSessionId();
+
+        // Compatibility for tokens created before session support.
+        if (sessionId == null || sessionId.isBlank()) {
+            sessionId = UUID.randomUUID().toString();
+        }
+
+        String deviceIdentifier = oldToken.getDeviceIdentifier();
+        String platform = oldToken.getPlatform();
+        String deviceModel = oldToken.getDeviceModel();
 
         revokeToken(oldToken);
 
-        return createRefreshToken(user);
+        return createRefreshToken(
+                user,
+                sessionId,
+                deviceIdentifier,
+                platform,
+                deviceModel
+        );
     }
-
 
     // =========================================================
     // REVOKE ONE TOKEN
     // =========================================================
 
     @Transactional
-    public void revokeToken(
-            RefreshToken refreshToken) {
+    public void revokeToken(RefreshToken refreshToken) {
 
-        if (refreshToken == null ||
-                refreshToken.isRevoked()) {
-
+        if (refreshToken == null || refreshToken.isRevoked()) {
             return;
         }
 
-        refreshToken.setRevoked(true);
-        refreshToken.setRevokedAt(
-                LocalDateTime.now()
-        );
+        LocalDateTime now = LocalDateTime.now();
 
-        refreshTokenRepository.save(
-                refreshToken
-        );
+        refreshToken.setRevoked(true);
+        refreshToken.setRevokedAt(now);
+        refreshToken.setUpdatedAt(now);
+
+        refreshTokenRepository.save(refreshToken);
     }
 
+    // =========================================================
+    // REVOKE ONE USER SESSION
+    // =========================================================
+
+    /**
+     * Revokes all active refresh tokens belonging to one session.
+     */
+    @Transactional
+    public int revokeSession(Long userId, String sessionId) {
+
+        if (userId == null || sessionId == null
+                || sessionId.isBlank()) {
+            throw new IllegalArgumentException(
+                    "User ID and session ID are required"
+            );
+        }
+
+        return refreshTokenRepository.revokeSession(
+                userId,
+                sessionId,
+                LocalDateTime.now()
+        );
+    }
 
     // =========================================================
     // REVOKE ALL USER TOKENS
@@ -196,25 +214,50 @@ public class RefreshTokenService {
 
     /**
      * Revokes all active refresh tokens for a user.
-     *
-     * Used for:
-     * - logout
-     * - logout from all devices
-     * - password reset
+     * Used for logout-all and password-reset flows.
      */
     @Transactional
-    public void revokeAllUserTokens(
-            Long userId) {
+    public void revokeAllUserTokens(Long userId) {
 
         if (userId == null) {
             return;
         }
 
-        refreshTokenRepository
-                .findAllByUserIdAndRevokedFalse(userId)
-                .forEach(this::revokeToken);
+        refreshTokenRepository.revokeAllActiveTokens(
+                userId,
+                LocalDateTime.now()
+        );
     }
 
+    // =========================================================
+    // VALIDATE USER
+    // =========================================================
+
+    private void validateUser(User user) {
+
+        if (user == null || user.getId() == null) {
+            throw new TokenException(
+                    "User is required to create or validate a refresh token"
+            );
+        }
+
+        if (!user.isEnabled()) {
+            throw new TokenException("User account is disabled");
+        }
+    }
+
+    // =========================================================
+    // NORMALIZE OPTIONAL METADATA
+    // =========================================================
+
+    private String normalize(String value) {
+
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return value.trim();
+    }
 
     // =========================================================
     // GENERATE SECURE TOKEN
@@ -222,8 +265,7 @@ public class RefreshTokenService {
 
     private String generateSecureToken() {
 
-        byte[] bytes =
-                new byte[TOKEN_BYTES];
+        byte[] bytes = new byte[TOKEN_BYTES];
 
         secureRandom.nextBytes(bytes);
 
@@ -232,7 +274,6 @@ public class RefreshTokenService {
                 .encodeToString(bytes);
     }
 
-
     // =========================================================
     // HASH TOKEN
     // =========================================================
@@ -240,22 +281,16 @@ public class RefreshTokenService {
     /**
      * SHA-256 hash used for database storage.
      */
-    private String hashToken(
-            String token) {
+    private String hashToken(String token) {
 
         try {
 
             MessageDigest digest =
-                    MessageDigest.getInstance(
-                            "SHA-256"
-                    );
+                    MessageDigest.getInstance("SHA-256");
 
-            byte[] hash =
-                    digest.digest(
-                            token.getBytes(
-                                    StandardCharsets.UTF_8
-                            )
-                    );
+            byte[] hash = digest.digest(
+                    token.getBytes(StandardCharsets.UTF_8)
+            );
 
             return Base64.getUrlEncoder()
                     .withoutPadding()
