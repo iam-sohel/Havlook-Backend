@@ -1,6 +1,7 @@
 package com.gesmio.havlook.product_module.productImage.controller;
 
 import com.gesmio.havlook.auth_module.config.SecurityConfig;
+import com.gesmio.havlook.auth_module.repository.RefreshTokenRepository;
 import com.gesmio.havlook.auth_module.util.JwtAuthenticationFilter;
 import com.gesmio.havlook.auth_module.util.JwtUtil;
 import com.gesmio.havlook.product_module.productImage.dto.ProductImageResponse;
@@ -34,6 +35,9 @@ class ProductImageControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private RefreshTokenRepository refreshTokenRepository;
 
     @MockitoBean
     private ProductImageService productImageService;

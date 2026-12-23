@@ -5,7 +5,10 @@ import com.gesmio.havlook.auth_module.exceptions.AuthException;
 import com.gesmio.havlook.auth_module.exceptions.InvalidAuthRequestException;
 import com.gesmio.havlook.auth_module.service.AuthService;
 import com.gesmio.havlook.common.dto.CommonResponseDto;
+import com.gesmio.havlook.device_detection.dto.DeviceInfo;
+import com.gesmio.havlook.device_detection.service.DeviceInfoService;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 
 import lombok.RequiredArgsConstructor;
@@ -23,7 +26,7 @@ import java.util.Map;
 public class AuthController {
 
     private final AuthService authService;
-
+    private final DeviceInfoService deviceInfoService;
 
     // ============================================================
     // CUSTOMER REGISTRATION
@@ -33,20 +36,16 @@ public class AuthController {
     public ResponseEntity<CommonResponseDto<RegisterResponse>> register(
             @Valid @RequestBody RegisterRequest request) {
 
-        RegisterResponse response =
-                authService.register(request);
+        RegisterResponse response = authService.register(request);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(
-                        new CommonResponseDto<>(
-                                true,
-                                "Registration initiated successfully",
-                                response
-                        )
-                );
+                .body(new CommonResponseDto<>(
+                        true,
+                        "Registration initiated successfully",
+                        response
+                ));
     }
-
 
     // ============================================================
     // COMPLETE CUSTOMER REGISTRATION
@@ -72,7 +71,6 @@ public class AuthController {
         );
     }
 
-
     // ============================================================
     // SELLER REGISTRATION
     // ============================================================
@@ -87,15 +85,12 @@ public class AuthController {
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
-                .body(
-                        new CommonResponseDto<>(
-                                true,
-                                "Seller registration initiated successfully",
-                                response
-                        )
-                );
+                .body(new CommonResponseDto<>(
+                        true,
+                        "Seller registration initiated successfully",
+                        response
+                ));
     }
-
 
     // ============================================================
     // SELLER EMAIL OTP - VERIFY
@@ -116,7 +111,6 @@ public class AuthController {
                 )
         );
     }
-
 
     // ============================================================
     // SELLER PHONE OTP - MSG91 WIDGET
@@ -141,17 +135,21 @@ public class AuthController {
         );
     }
 
-
     // ============================================================
     // LOGIN - COMMON / LEGACY
     // ============================================================
 
     @PostMapping("/login")
     public ResponseEntity<CommonResponseDto<LoginResponse>> login(
-            @Valid @RequestBody LoginRequest request) {
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+
+        DeviceInfo deviceInfo = resolveLoginDeviceInfo(request, httpRequest);
 
         LoginResponse response =
-                authService.login(request);
+                authService.login(request, deviceInfo);
+
+        response.setDeviceInfo(deviceInfo);
 
         return ResponseEntity.ok(
                 new CommonResponseDto<>(
@@ -162,7 +160,6 @@ public class AuthController {
         );
     }
 
-
     // ============================================================
     // CUSTOMER LOGIN
     // ============================================================
@@ -170,10 +167,15 @@ public class AuthController {
     @PostMapping("/customer/login")
     public ResponseEntity<CommonResponseDto<LoginResponse>>
     customerLogin(
-            @Valid @RequestBody LoginRequest request) {
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+
+        DeviceInfo deviceInfo = resolveLoginDeviceInfo(request, httpRequest);
 
         LoginResponse response =
-                authService.customerLogin(request);
+                authService.customerLogin(request, deviceInfo);
+
+        response.setDeviceInfo(deviceInfo);
 
         return ResponseEntity.ok(
                 new CommonResponseDto<>(
@@ -184,7 +186,6 @@ public class AuthController {
         );
     }
 
-
     // ============================================================
     // ADMIN LOGIN
     // ============================================================
@@ -192,10 +193,15 @@ public class AuthController {
     @PostMapping("/admin/login")
     public ResponseEntity<CommonResponseDto<LoginResponse>>
     adminLogin(
-            @Valid @RequestBody LoginRequest request) {
+            @Valid @RequestBody LoginRequest request,
+            HttpServletRequest httpRequest) {
+
+        DeviceInfo deviceInfo = resolveLoginDeviceInfo(request, httpRequest);
 
         LoginResponse response =
-                authService.adminLogin(request);
+                authService.adminLogin(request, deviceInfo);
+
+        response.setDeviceInfo(deviceInfo);
 
         return ResponseEntity.ok(
                 new CommonResponseDto<>(
@@ -206,6 +212,37 @@ public class AuthController {
         );
     }
 
+    /**
+     * Combines server-side User-Agent detection with optional client metadata.
+     * Client metadata is descriptive only and is never treated as authentication proof.
+     */
+    private DeviceInfo resolveLoginDeviceInfo(
+            LoginRequest loginRequest,
+            HttpServletRequest httpRequest) {
+
+        DeviceInfo detected = deviceInfoService.detectDevice(httpRequest);
+        if (detected == null) {
+            detected = new DeviceInfo();
+        }
+
+        LoginDeviceMetadata client = loginRequest.getDevice();
+        if (client != null) {
+            if (client.getPlatform() != null && !client.getPlatform().isBlank()) {
+                detected.setPlatform(client.getPlatform().trim().toUpperCase(java.util.Locale.ROOT));
+            }
+            if (client.getDeviceIdentifier() != null && !client.getDeviceIdentifier().isBlank()) {
+                detected.setDeviceIdentifier(client.getDeviceIdentifier().trim());
+            }
+            if (client.getDeviceModel() != null && !client.getDeviceModel().isBlank()) {
+                detected.setDeviceModel(client.getDeviceModel().trim());
+            }
+            if (client.getAppVersion() != null && !client.getAppVersion().isBlank()) {
+                detected.setAppVersion(client.getAppVersion().trim());
+            }
+        }
+
+        return detected;
+    }
 
     // ============================================================
     // REFRESH TOKEN
@@ -227,28 +264,76 @@ public class AuthController {
                             response
                     )
             );
+
         } catch (AuthException ex) {
+
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
-                    .body(
-                            new CommonResponseDto<>(
-                                    false,
-                                    "Refresh token is expired or invalid. Please login again.",
-                                    null,
-                                    "TOKEN_ERROR"
-                            )
-                    );
+                    .body(new CommonResponseDto<>(
+                            false,
+                            "Refresh token is expired or invalid. Please login again.",
+                            null,
+                            "TOKEN_ERROR"
+                    ));
         }
     }
 
-
     // ============================================================
-    // LOGOUT
+    // LOGOUT - CURRENT SESSION
     // ============================================================
 
     @PostMapping("/logout")
     public ResponseEntity<CommonResponseDto<Void>> logout(
+            Authentication authentication,
+            HttpServletRequest httpRequest) {
+
+        Long userId = getAuthenticatedUserId(authentication);
+
+        // SESSION_ID must be populated by JwtAuthenticationFilter
+        // from the verified JWT sid claim.
+        Object sessionIdAttribute =
+                httpRequest.getAttribute("SESSION_ID");
+
+        if (!(sessionIdAttribute instanceof String sessionId)
+                || sessionId.isBlank()) {
+            throw new InvalidAuthRequestException(
+                    "Authenticated session is required"
+            );
+        }
+
+        authService.logoutSession(userId, sessionId);
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "Current session logout successful",
+                        null
+                )
+        );
+    }
+
+    // ============================================================
+    // LOGOUT - ALL SESSIONS
+    // ============================================================
+
+    @PostMapping("/logout-all")
+    public ResponseEntity<CommonResponseDto<Void>> logoutAll(
             Authentication authentication) {
+
+        Long userId = getAuthenticatedUserId(authentication);
+
+        authService.logout(userId);
+
+        return ResponseEntity.ok(
+                new CommonResponseDto<>(
+                        true,
+                        "All sessions logged out successfully",
+                        null
+                )
+        );
+    }
+
+    private Long getAuthenticatedUserId(Authentication authentication) {
 
         if (authentication == null ||
                 authentication.getName() == null ||
@@ -259,33 +344,16 @@ public class AuthController {
             );
         }
 
-        final Long userId;
-
         try {
-
-            userId = Long.valueOf(
-                    authentication.getName()
-            );
+            return Long.valueOf(authentication.getName());
 
         } catch (NumberFormatException ex) {
-
             throw new AuthException(
                     "Invalid authenticated user",
                     ex
             );
         }
-
-        authService.logout(userId);
-
-        return ResponseEntity.ok(
-                new CommonResponseDto<>(
-                        true,
-                        "Logout successful",
-                        null
-                )
-        );
     }
-
 
     // ============================================================
     // EMAIL OTP - SEND
@@ -307,7 +375,6 @@ public class AuthController {
         );
     }
 
-
     // ============================================================
     // EMAIL OTP - VERIFY
     // ============================================================
@@ -327,7 +394,6 @@ public class AuthController {
                 )
         );
     }
-
 
     // ============================================================
     // PHONE OTP - MSG91 WIDGET
@@ -352,7 +418,6 @@ public class AuthController {
         );
     }
 
-
     // ============================================================
     // FORGOT PASSWORD
     // ============================================================
@@ -373,7 +438,6 @@ public class AuthController {
         );
     }
 
-
     // ============================================================
     // VERIFY RESET OTP
     // ============================================================
@@ -383,21 +447,16 @@ public class AuthController {
     verifyResetOtp(
             @Valid @RequestBody VerifyResetOtpRequest request) {
 
-        String resetToken =
-                authService.verifyResetOtp(request);
+        String resetToken = authService.verifyResetOtp(request);
 
         return ResponseEntity.ok(
                 new CommonResponseDto<>(
                         true,
                         "OTP verified successfully",
-                        Map.of(
-                                "resetToken",
-                                resetToken
-                        )
+                        Map.of("resetToken", resetToken)
                 )
         );
     }
-
 
     // ============================================================
     // RESET PASSWORD
@@ -439,7 +498,6 @@ public class AuthController {
         );
     }
 
-
     // ============================================================
     // SELLER VERIFY RESET OTP
     // ============================================================
@@ -461,7 +519,6 @@ public class AuthController {
         );
     }
 
-
     // ============================================================
     // SELLER RESET PASSWORD
     // ============================================================
@@ -481,5 +538,4 @@ public class AuthController {
                 )
         );
     }
-
 }

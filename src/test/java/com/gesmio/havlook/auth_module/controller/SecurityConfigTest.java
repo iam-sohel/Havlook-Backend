@@ -1,6 +1,7 @@
 package com.gesmio.havlook.auth_module.controller;
 
 import com.gesmio.havlook.auth_module.config.SecurityConfig;
+import com.gesmio.havlook.auth_module.repository.RefreshTokenRepository;
 import com.gesmio.havlook.auth_module.util.JwtAuthenticationFilter;
 import com.gesmio.havlook.auth_module.util.JwtUtil;
 import com.gesmio.havlook.common.HealthController;
@@ -34,12 +35,15 @@ class SecurityConfigTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @MockitoBean
+    private RefreshTokenRepository refreshTokenRepository;
 
     @MockitoBean
     private JwtUtil jwtUtil;
 
     @MockitoBean
     private UserRepository userRepository;
+
 
     // =========================================================
     // PUBLIC ENDPOINTS - No auth required

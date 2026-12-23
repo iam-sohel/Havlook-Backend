@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -155,10 +156,13 @@ class AuthServiceImplTest {
 
             when(userRepository.findByEmailIgnoreCase("sohel@test.com")).thenReturn(Optional.of(activeCustomer));
             when(passwordEncoder.matches("Pass@123", "encoded-pass")).thenReturn(true);
-            when(jwtUtil.generateAccessToken(10L, "sohel@test.com", "CUSTOMER", 0)).thenReturn("access-jwt");
-            when(refreshTokenService.createRefreshToken(activeCustomer)).thenReturn("refresh-jwt");
+            when(jwtUtil.generateAccessToken(eq(10L), eq("sohel@test.com"), eq("CUSTOMER"), anyInt(), any()))
+                    .thenReturn("access-jwt");
+            when(refreshTokenService.createRefreshToken(
+                    any(User.class), anyString(), any(), any(), any()))
+                    .thenReturn("refresh-jwt");
 
-            LoginResponse res = authService.login(req);
+            LoginResponse res = authService.login(req, null);
 
             assertThat(res.getAccessToken()).isEqualTo("access-jwt");
             assertThat(res.getRefreshToken()).isEqualTo("refresh-jwt");
@@ -176,7 +180,7 @@ class AuthServiceImplTest {
             when(userRepository.findByEmailIgnoreCase("sohel@test.com")).thenReturn(Optional.of(activeCustomer));
             when(passwordEncoder.matches("WrongPass", "encoded-pass")).thenReturn(false);
 
-            assertThatThrownBy(() -> authService.login(req))
+            assertThatThrownBy(() -> authService.login(req, null))
                     .isInstanceOf(InvalidCredentialsException.class);
         }
 
@@ -191,7 +195,7 @@ class AuthServiceImplTest {
 
             when(userRepository.findByEmailIgnoreCase("sohel@test.com")).thenReturn(Optional.of(activeCustomer));
 
-            assertThatThrownBy(() -> authService.login(req))
+            assertThatThrownBy(() -> authService.login(req, null))
                     .isInstanceOf(InvalidCredentialsException.class);
         }
 
@@ -205,7 +209,7 @@ class AuthServiceImplTest {
 
             when(userRepository.findByEmailIgnoreCase("sohel@test.com")).thenReturn(Optional.of(activeCustomer));
 
-            assertThatThrownBy(() -> authService.adminLogin(req))
+            assertThatThrownBy(() -> authService.adminLogin(req, null))
                     .isInstanceOf(InvalidCredentialsException.class);
         }
     }
@@ -230,8 +234,11 @@ class AuthServiceImplTest {
                     .build();
 
             when(refreshTokenService.validateRefreshToken("raw-refresh")).thenReturn(oldToken);
-            when(jwtUtil.generateAccessToken(10L, "sohel@test.com", "CUSTOMER", 0)).thenReturn("new-access");
-            when(refreshTokenService.createRefreshToken(activeCustomer)).thenReturn("new-refresh");
+            when(jwtUtil.generateAccessToken(eq(10L), eq("sohel@test.com"), eq("CUSTOMER"), anyInt(), any()))
+                    .thenReturn("new-access");
+            when(refreshTokenService.createRefreshToken(
+                    any(User.class), anyString(), any(), any(), any()))
+                    .thenReturn("new-refresh");
 
             TokenRefreshResponse res = authService.refreshAccessToken(new RefreshTokenRequest("raw-refresh"));
 
@@ -269,7 +276,7 @@ class AuthServiceImplTest {
                     .build();
 
             when(emailOtpRepository.findUnverifiedByEmailForUpdate("sohel@test.com"))
-                    .thenReturn(java.util.List.of(otpEntity));
+                    .thenReturn(List.of(otpEntity));
 
             VerifyEmailOtpRequest req = VerifyEmailOtpRequest.builder()
                     .email("sohel@test.com")
@@ -296,7 +303,7 @@ class AuthServiceImplTest {
                     .build();
 
             when(emailOtpRepository.findUnverifiedByEmailForUpdate("sohel@test.com"))
-                    .thenReturn(java.util.List.of(otpEntity));
+                    .thenReturn(List.of(otpEntity));
 
             VerifyEmailOtpRequest req = VerifyEmailOtpRequest.builder()
                     .email("sohel@test.com")

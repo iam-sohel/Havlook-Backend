@@ -1,8 +1,10 @@
 package com.gesmio.havlook.auth_module.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -27,4 +29,9 @@ public class LoginRequest {
 
     @NotBlank(message = "Password is required")
     private String password;
+
+    // Optional device metadata.
+    // Existing website login requests remain compatible.
+    @Valid
+    private LoginDeviceMetadata device;
 }

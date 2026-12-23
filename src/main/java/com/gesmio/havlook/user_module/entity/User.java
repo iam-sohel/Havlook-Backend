@@ -1,7 +1,10 @@
+
 package com.gesmio.havlook.user_module.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.*;
+
 import lombok.*;
 
 import java.util.Objects;
@@ -52,13 +55,25 @@ public class User {
 
     @JsonIgnore
     @Builder.Default
-    @Column(name = "token_version", columnDefinition = "integer default 0")
+    @Column(
+            name = "token_version",
+            nullable = false,
+            columnDefinition = "integer default 0"
+    )
     private Integer tokenVersion = 0;
 
+    /**
+     * Returns the effective token version.
+     * Handles null values safely.
+     */
     public int getEffectiveTokenVersion() {
         return Objects.requireNonNullElse(tokenVersion, 0);
     }
 
+    /**
+     * Increments token version to invalidate
+     * previously issued access tokens.
+     */
     public void incrementTokenVersion() {
         this.tokenVersion = getEffectiveTokenVersion() + 1;
     }

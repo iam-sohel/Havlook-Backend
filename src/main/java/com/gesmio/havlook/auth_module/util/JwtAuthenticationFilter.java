@@ -1,15 +1,22 @@
+
 package com.gesmio.havlook.auth_module.util;
 
+import com.gesmio.havlook.auth_module.entity.RefreshToken;
+import com.gesmio.havlook.auth_module.repository.RefreshTokenRepository;
 import com.gesmio.havlook.auth_module.security.CustomUserDetails;
 import com.gesmio.havlook.user_module.entity.User;
 import com.gesmio.havlook.user_module.repository.UserRepository;
+
 import io.jsonwebtoken.Claims;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
@@ -24,28 +31,35 @@ import java.util.Date;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    public static final String SESSION_ID_ATTRIBUTE = "SESSION_ID";
+
     private final JwtUtil jwtUtil;
     private final UserRepository userRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            FilterChain filterChain)
+            throws ServletException, IOException {
 
-        String authorizationHeader = request.getHeader("Authorization");
+        String authorizationHeader =
+                request.getHeader("Authorization");
 
-        /*
-         * No Authorization header.
-         * Continue as anonymous.
-         */
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+        // NO AUTHORIZATION HEADER
+
+        if (authorizationHeader == null
+                || !authorizationHeader.startsWith("Bearer ")) {
 
             filterChain.doFilter(request, response);
             return;
         }
 
-        /*
-         * Remove "Bearer " prefix and whitespace.
-         */
-        String token = authorizationHeader.substring(7).trim();
+        // EXTRACT BEARER TOKEN
+
+        String token =
+                authorizationHeader.substring(7).trim();
 
         if (token.isBlank()) {
             filterChain.doFilter(request, response);
@@ -54,37 +68,121 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         try {
 
+            // EXTRACT JWT CLAIMS
+
             Claims claims = jwtUtil.extractAllClaims(token);
+
+            if (claims == null) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+
             Long userId = jwtUtil.extractUserId(claims);
-            Date expiration = claims != null ? claims.getExpiration() : null;
-            boolean notExpired = expiration != null && !expiration.before(new Date());
 
-            if (userId != null && notExpired && SecurityContextHolder.getContext().getAuthentication() == null) {
+            String sessionId = jwtUtil.extractSessionId(claims);
 
-                User user = userRepository.findById(userId).orElse(null);
+            Date expiration = claims.getExpiration();
 
-                Integer tokenVersion = jwtUtil.extractTokenVersion(claims);
-                boolean versionMatches = user != null
-                        && (tokenVersion == null || tokenVersion.equals(user.getEffectiveTokenVersion()));
+            boolean notExpired =
+                    expiration != null
+                            && expiration.after(new Date());
 
-                if (user != null && user.isEnabled() && versionMatches) {
+            // VALIDATE USER AND TOKEN
 
-                    CustomUserDetails userDetails = new CustomUserDetails(user);
+            if (userId != null
+                    && sessionId != null
+                    && !sessionId.isBlank()
+                    && notExpired
+                    && SecurityContextHolder
+                    .getContext()
+                    .getAuthentication() == null) {
 
-                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                User user = userRepository.findById(userId)
+                        .orElse(null);
 
-                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                // TOKEN VERSION VALIDATION
 
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                Integer tokenVersion =
+                        jwtUtil.extractTokenVersion(claims);
+
+                boolean versionMatches =
+                        user != null
+                                && tokenVersion != null
+                                && tokenVersion.equals(
+                                user.getEffectiveTokenVersion()
+                        );
+
+                // USER STATUS VALIDATION
+
+                if (user != null
+                        && user.isEnabled()
+                        && versionMatches) {
+
+                    // SESSION VALIDATION
+
+                    RefreshToken activeSession =
+                            refreshTokenRepository
+                                    .findFirstByUserIdAndSessionIdAndRevokedFalse(
+                                            userId,
+                                            sessionId
+                                    )
+                                    .orElse(null);
+
+                    boolean sessionActive =
+                            activeSession != null
+                                    && activeSession.getExpiresAt() != null
+                                    && activeSession.getExpiresAt()
+                                    .isAfter(
+                                            java.time.LocalDateTime.now()
+                                    );
+
+                    if (sessionActive) {
+
+                        // CREATE USER DETAILS
+
+                        CustomUserDetails userDetails =
+                                new CustomUserDetails(user);
+
+                        // CREATE AUTHENTICATION
+
+                        UsernamePasswordAuthenticationToken authentication =
+                                new UsernamePasswordAuthenticationToken(
+                                        userDetails,
+                                        null,
+                                        userDetails.getAuthorities()
+                                );
+
+                        authentication.setDetails(
+                                new WebAuthenticationDetailsSource()
+                                        .buildDetails(request)
+                        );
+
+                        // MAKE SESSION ID AVAILABLE TO CONTROLLER
+
+                        request.setAttribute(
+                                SESSION_ID_ATTRIBUTE,
+                                sessionId
+                        );
+
+                        // SET SECURITY CONTEXT
+
+                        SecurityContextHolder
+                                .getContext()
+                                .setAuthentication(authentication);
+                    }
                 }
             }
 
         } catch (Exception ex) {
 
-            /*
-             * Never log the JWT itself.
-             */
-            log.debug("JWT authentication failed: {}", ex.getClass().getSimpleName());
+            // Never log JWT or sensitive authentication data.
+
+            SecurityContextHolder.clearContext();
+
+            log.debug(
+                    "JWT authentication failed: {}",
+                    ex.getClass().getSimpleName()
+            );
         }
 
         filterChain.doFilter(request, response);

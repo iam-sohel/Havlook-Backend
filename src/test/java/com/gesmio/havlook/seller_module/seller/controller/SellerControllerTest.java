@@ -1,6 +1,7 @@
 package com.gesmio.havlook.seller_module.seller.controller;
 
 import com.gesmio.havlook.auth_module.config.SecurityConfig;
+import com.gesmio.havlook.auth_module.repository.RefreshTokenRepository;
 import com.gesmio.havlook.auth_module.util.JwtAuthenticationFilter;
 import com.gesmio.havlook.auth_module.util.JwtUtil;
 import com.gesmio.havlook.seller_module.auth.SellerAuthorizationService;
@@ -31,6 +32,9 @@ class SellerControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private RefreshTokenRepository refreshTokenRepository;
 
     @MockitoBean
     private SellerService sellerService;

@@ -1,6 +1,7 @@
 package com.gesmio.havlook.cart_module;
 
 import com.gesmio.havlook.auth_module.config.SecurityConfig;
+import com.gesmio.havlook.auth_module.repository.RefreshTokenRepository;
 import com.gesmio.havlook.auth_module.util.JwtAuthenticationFilter;
 import com.gesmio.havlook.auth_module.util.JwtUtil;
 import com.gesmio.havlook.cart_module.dto.CartResponseDTO;
@@ -34,6 +35,9 @@ class CartControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @MockitoBean
+    private RefreshTokenRepository refreshTokenRepository;
 
     @MockitoBean
     private CartService cartService;
