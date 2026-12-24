@@ -55,12 +55,19 @@ public class DeviceServiceImpl implements DeviceService {
                 .toUpperCase(Locale.ROOT);
 
         DeviceRegistration device = deviceRepository
-                .findByTokenPlatformAndEnvironmentForUpdate(
+                .findByTokenAndEnvironmentForUpdate(
                         token,
-                        platform,
                         environment
                 )
                 .orElse(null);
+
+        if (device != null
+                && !device.getPlatform().equals(platform)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Device token is already registered for a different platform"
+            );
+        }
 
         if (device != null
                 && !device.getUser().getId().equals(userId)) {
@@ -79,9 +86,10 @@ public class DeviceServiceImpl implements DeviceService {
         device.setDeviceToken(token);
         device.setPlatform(platform);
         device.setAppEnvironment(environment);
+        String appVersion = request.getAppVersion();
         device.setAppVersion(
-                request.getAppVersion() != null
-                        ? request.getAppVersion().trim()
+                appVersion != null && !appVersion.trim().isEmpty()
+                        ? appVersion.trim()
                         : null
         );
         device.setActive(true);
@@ -131,15 +139,21 @@ public class DeviceServiceImpl implements DeviceService {
                 .toUpperCase(Locale.ROOT);
 
         DeviceRegistration device = deviceRepository
-                .findByTokenPlatformAndEnvironmentForUpdate(
+                .findByTokenAndEnvironmentForUpdate(
                         token,
-                        normalizedPlatform,
                         environment
                 )
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Device registration not found"
                 ));
+
+        if (!device.getPlatform().equals(normalizedPlatform)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Device platform does not match the registered platform"
+            );
+        }
 
         if (!device.getUser().getId().equals(userId)) {
 

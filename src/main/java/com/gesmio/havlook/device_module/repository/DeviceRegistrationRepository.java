@@ -50,18 +50,17 @@ public interface DeviceRegistrationRepository
             String appEnvironment
     );
 
-    // Lock existing device record during update
+    // Lock by the same key used by the database unique constraint:
+    // (device_token, app_environment). Platform is checked by the service.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT d
             FROM DeviceRegistration d
             WHERE d.deviceToken = :deviceToken
-              AND d.platform = :platform
               AND d.appEnvironment = :appEnvironment
             """)
-    Optional<DeviceRegistration> findByTokenPlatformAndEnvironmentForUpdate(
+    Optional<DeviceRegistration> findByTokenAndEnvironmentForUpdate(
             @Param("deviceToken") String deviceToken,
-            @Param("platform") String platform,
             @Param("appEnvironment") String appEnvironment
     );
 
